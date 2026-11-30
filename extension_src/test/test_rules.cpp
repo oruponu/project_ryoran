@@ -4,7 +4,6 @@
 #include <algorithm>
 #include <format>
 #include <optional>
-#include <random>
 #include <span>
 #include <vector>
 
@@ -420,42 +419,6 @@ void run_pawn_attacks_tests() {
 	}
 }
 
-constexpr int KIFU2_MOVE_COUNT = 69;
-
-std::vector<BoardState> collect_kifu2_positions() {
-	std::vector<BoardState> positions;
-	BoardState board(Turn::SENTE);
-	setup_initial_position(board);
-	positions.push_back(board);
-	for (int i = 0; i < KIFU2_MOVE_COUNT && replay(board, 1, KIFU2 + i); ++i) {
-		positions.push_back(board);
-	}
-	return positions;
-}
-
-std::vector<BoardState> collect_check_test_positions() {
-	constexpr int PLAYOUT_START_INTERVAL = 10;
-	constexpr int PLAYOUT_LAST_START = 60;
-	constexpr int PLAYOUT_LENGTH = 40;
-
-	std::vector<BoardState> positions = collect_kifu2_positions();
-	std::mt19937 rng(20261031);
-	for (int start = 0; start <= PLAYOUT_LAST_START; start += PLAYOUT_START_INTERVAL) {
-		BoardState board = positions[start];
-		for (int ply = 0; ply < PLAYOUT_LENGTH; ++ply) {
-			Shogi::MoveList move_list;
-			MoveGenerator::get_legal_moves(board, move_list);
-			if (move_list.is_empty()) {
-				break;
-			}
-			std::uniform_int_distribution<int> pick(0, move_list.size() - 1);
-			static_cast<void>(board.apply_move(move_list[pick(rng)]));
-			positions.push_back(board);
-		}
-	}
-	return positions;
-}
-
 bool given_checkers_match(BoardState &board) {
 	const Bitboard checkers = MoveGenerator::get_checkers(board, board.get_turn_to_move());
 	for (bool only_captures : { false, true }) {
@@ -473,7 +436,7 @@ bool given_checkers_match(BoardState &board) {
 void run_given_checkers_tests() {
 	AttackTable::initialize();
 
-	std::vector<BoardState> positions = collect_check_test_positions();
+	std::vector<BoardState> positions = collect_playout_positions();
 	check(std::ssize(positions) > KIFU2_MOVE_COUNT + 1 && std::ranges::all_of(positions, given_checkers_match),
 			"given checkers: matches generated checkers (kifu2 and random playouts)");
 
@@ -545,7 +508,7 @@ void run_check_detection_tests() {
 	int checking = 0;
 	int quiet = 0;
 	bool all_match = true;
-	for (BoardState &board : collect_check_test_positions()) {
+	for (BoardState &board : collect_playout_positions()) {
 		all_match = all_match && check_detection_matches(board, checking, quiet);
 	}
 	check(all_match && checking > 0, "check detection: kifu2 and random playouts");

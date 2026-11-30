@@ -27,6 +27,7 @@ struct KMove {
 };
 
 extern const KMove KIFU2[];
+constexpr int KIFU2_MOVE_COUNT = 69;
 
 void check(bool condition, const char *name);
 int failure_count();
@@ -34,6 +35,8 @@ int failure_count();
 std::vector<uint8_t> read_file(const char *path);
 void setup_initial_position(BoardState &board);
 bool replay(BoardState &board, int move_count, const KMove *kifu);
+std::vector<BoardState> collect_kifu2_positions();
+std::vector<BoardState> collect_playout_positions();
 
 struct AIPlayerTestAccess {
 	AIPlayer &ai;

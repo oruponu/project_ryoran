@@ -4,8 +4,10 @@
 #include <fstream>
 #include <iterator>
 #include <print>
+#include <random>
 #include <string>
 #include <utility>
+#include <vector>
 
 namespace {
 
@@ -197,4 +199,38 @@ bool replay(BoardState &board, int move_count, const KMove *kifu) {
 		static_cast<void>(board.apply_move(*found));
 	}
 	return true;
+}
+
+std::vector<BoardState> collect_kifu2_positions() {
+	std::vector<BoardState> positions;
+	BoardState board(Turn::SENTE);
+	setup_initial_position(board);
+	positions.push_back(board);
+	for (int i = 0; i < KIFU2_MOVE_COUNT && replay(board, 1, KIFU2 + i); ++i) {
+		positions.push_back(board);
+	}
+	return positions;
+}
+
+std::vector<BoardState> collect_playout_positions() {
+	constexpr int PLAYOUT_START_INTERVAL = 10;
+	constexpr int PLAYOUT_LAST_START = 60;
+	constexpr int PLAYOUT_LENGTH = 40;
+
+	std::vector<BoardState> positions = collect_kifu2_positions();
+	std::mt19937 rng(20261031);
+	for (int start = 0; start <= PLAYOUT_LAST_START; start += PLAYOUT_START_INTERVAL) {
+		BoardState board = positions[start];
+		for (int ply = 0; ply < PLAYOUT_LENGTH; ++ply) {
+			Shogi::MoveList move_list;
+			MoveGenerator::get_legal_moves(board, move_list);
+			if (move_list.is_empty()) {
+				break;
+			}
+			std::uniform_int_distribution<int> pick(0, move_list.size() - 1);
+			static_cast<void>(board.apply_move(move_list[pick(rng)]));
+			positions.push_back(board);
+		}
+	}
+	return positions;
 }
