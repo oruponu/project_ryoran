@@ -1,6 +1,7 @@
 #pragma once
 
 #include "board_state.hpp"
+#include "eval_cache.hpp"
 #include "transposition_table.hpp"
 #include <atomic>
 #include <functional>
@@ -65,6 +66,7 @@ private:
 	std::atomic<bool> stop_requested_ = false;
 
 	TranspositionTable tt_;
+	EvalCache eval_cache_;
 	size_t tt_bytes_ = TT_BYTES;
 	std::unordered_map<uint64_t, DfpnEntry> dfpn_table_;
 	std::vector<uint64_t> dfpn_path_;

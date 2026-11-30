@@ -56,8 +56,9 @@ int score_from_tt(int score, int ply) {
 	return score;
 }
 
-int side_to_move_score(const BoardState &board) {
-	int score = board.get_score();
+int side_to_move_score(EvalCache &cache, const BoardState &board, uint64_t hash) {
+	assert(hash == board.get_zobrist_hash());
+	int score = cache.score(board, hash);
 	return (board.get_turn_to_move() == Turn::SENTE) ? score : -score;
 }
 
@@ -383,7 +384,7 @@ int AIPlayer::alpha_beta(BoardState &board, int depth, int ply, int alpha, int b
 	const int extension = (in_check && ply < MAX_PLY) ? 1 : 0;
 
 	const bool prune_node = can_prune_node(in_check, alpha, beta);
-	const int static_eval = prune_node ? side_to_move_score(board) : 0;
+	const int static_eval = prune_node ? side_to_move_score(eval_cache_, board, hash) : 0;
 
 	// Reverse Futility Pruning
 	if (prune_node && reverse_futility_cuts(depth, static_eval, beta)) {
@@ -398,7 +399,7 @@ int AIPlayer::alpha_beta(BoardState &board, int depth, int ply, int alpha, int b
 	}
 
 	// Null Move Pruning
-	if (can_null && depth >= 3 && !in_check && side_to_move_score(board) >= beta) {
+	if (can_null && depth >= 3 && !in_check && side_to_move_score(eval_cache_, board, hash) >= beta) {
 		uint64_t null_hash = board.make_null_move();
 		int null_score = -alpha_beta(board, depth - 1 - null_move_reduction(depth), ply + 1, -beta, -beta + 1, end_time, timeout,
 				node_count, false);
@@ -794,7 +795,7 @@ int AIPlayer::quiescence_search(BoardState &board, int alpha, int beta, int ply,
 	const bool can_store = !tt_data.has_value() || tt_data->depth == 0;
 	const int original_alpha = alpha;
 
-	int stand_pat = side_to_move_score(board);
+	int stand_pat = side_to_move_score(eval_cache_, board, hash);
 
 	// 取り合い連鎖が長すぎる場合は打ち切り
 	if (qs_ply >= QS_PLY_LIMIT) {
