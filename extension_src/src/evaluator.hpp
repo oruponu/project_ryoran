@@ -1,5 +1,6 @@
 #pragma once
 
+#include "bitboard.hpp"
 #include "shogi_utils.hpp"
 #include <algorithm>
 #include <cstdint>
@@ -49,7 +50,25 @@ private:
 	}
 
 public:
+	struct SpatialState {
+		Bitboard attacks_any[2];
+		Bitboard attacks_multi[2];
+		int total = 0;
+
+		[[nodiscard]] bool operator==(const SpatialState &) const = default;
+	};
+
+private:
+	static void calculate_attacks(const BoardState &board, SpatialState &state);
+	static int square_score(int sente_king_index, int gote_king_index, int index, int sente_attack_count,
+			int gote_attack_count, int piece_state_index);
+
+public:
 	static void initialize();
 	[[nodiscard]] static int calculate_score(const BoardState &board);
 	[[nodiscard]] static int calculate_spatial_score(const BoardState &board);
+	[[nodiscard]] static int calculate_spatial_score(const BoardState &board, SpatialState &state);
+	[[nodiscard]] static int update_spatial_score(const BoardState &board, const Shogi::UndoInfo &undo,
+			const SpatialState &parent, SpatialState &state);
+	[[nodiscard]] static int spatial_score(const SpatialState &state) { return state.total / EVAL_SCALE_FACTOR; }
 };

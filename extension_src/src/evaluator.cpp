@@ -240,29 +240,21 @@ int Evaluator::calculate_score(const BoardState &board) {
 	return score;
 }
 
-int Evaluator::calculate_spatial_score(const BoardState &board) {
-	auto sente_king_position = board.get_king_position(Turn::SENTE);
-	auto gote_king_position = board.get_king_position(Turn::GOTE);
-
-	if (!sente_king_position.has_value() || !gote_king_position.has_value()) {
-		return 0;
-	}
-
-	int sente_king_index = sente_king_position->to_index();
-	int gote_king_index = gote_king_position->to_index();
-
-	Bitboard attacks_any[2];
-	Bitboard attacks_multi[2];
-
+void Evaluator::calculate_attacks(const BoardState &board, SpatialState &state) {
 	const Bitboard &occupancy = board.get_occupancy();
 
 	for (int turn_index = 0; turn_index < 2; ++turn_index) {
 		Shogi::Turn turn = static_cast<Shogi::Turn>(turn_index);
+		Bitboard &attacks_any = state.attacks_any[turn_index];
+		Bitboard &attacks_multi = state.attacks_multi[turn_index];
+		attacks_any = Bitboard();
+		attacks_multi = Bitboard();
+
 		const Bitboard promoted_pieces = board.get_promoted_pieces(turn);
 		const Bitboard pawn_attacks =
 				AttackTable::get_pawn_attacks(board.get_pieces(turn, Shogi::PieceType::PAWN) & ~promoted_pieces, turn);
-		attacks_multi[turn_index] |= (attacks_any[turn_index] & pawn_attacks);
-		attacks_any[turn_index] |= pawn_attacks;
+		attacks_multi |= (attacks_any & pawn_attacks);
+		attacks_any |= pawn_attacks;
 
 		for (int piece_type_index = 0; piece_type_index < Shogi::PIECE_TYPE_COUNT; ++piece_type_index) {
 			Shogi::PieceType piece_type = static_cast<Shogi::PieceType>(piece_type_index);
@@ -276,14 +268,41 @@ int Evaluator::calculate_spatial_score(const BoardState &board) {
 				bool is_promoted = promoted_pieces.is_set(from_index);
 				Bitboard attacks = AttackTable::get_attacks(piece_type, is_promoted, from_index, turn, occupancy);
 
-				attacks_multi[turn_index] |= (attacks_any[turn_index] & attacks);
-				attacks_any[turn_index] |= attacks;
+				attacks_multi |= (attacks_any & attacks);
+				attacks_any |= attacks;
 			}
 		}
 	}
+}
 
-	const auto &sente_king_scores = sente_king_table_[sente_king_index];
-	const auto &gote_king_scores = gote_king_table_[gote_king_index];
+int Evaluator::square_score(int sente_king_index, int gote_king_index, int index, int sente_attack_count,
+		int gote_attack_count, int piece_state_index) {
+	int owner_index = get_owner_index(piece_state_index);
+	int total = sente_king_table_[sente_king_index][index][sente_attack_count][gote_attack_count][owner_index] +
+			gote_king_table_[gote_king_index][index][sente_attack_count][gote_attack_count][owner_index] +
+			piece_table_[index][sente_attack_count][gote_attack_count][piece_state_index];
+	return total / (TABLE_SCALE / EVAL_SCALE_FACTOR);
+}
+
+int Evaluator::calculate_spatial_score(const BoardState &board) {
+	SpatialState state;
+	return calculate_spatial_score(board, state);
+}
+
+int Evaluator::calculate_spatial_score(const BoardState &board, SpatialState &state) {
+	auto sente_king_position = board.get_king_position(Turn::SENTE);
+	auto gote_king_position = board.get_king_position(Turn::GOTE);
+
+	if (!sente_king_position.has_value() || !gote_king_position.has_value()) {
+		state = SpatialState();
+		return 0;
+	}
+
+	int sente_king_index = sente_king_position->to_index();
+	int gote_king_index = gote_king_position->to_index();
+
+	calculate_attacks(board, state);
+
 	int score = 0;
 	auto accumulate_squares = [&](int first_index, int square_count, uint64_t sente_any, uint64_t sente_multi,
 									  uint64_t gote_any, uint64_t gote_multi) {
@@ -292,18 +311,75 @@ int Evaluator::calculate_spatial_score(const BoardState &board) {
 			const int sente_attack_count = static_cast<int>((sente_any >> bit) & 1) + static_cast<int>((sente_multi >> bit) & 1);
 			const int gote_attack_count = static_cast<int>((gote_any >> bit) & 1) + static_cast<int>((gote_multi >> bit) & 1);
 
-			int piece_state_index = get_piece_state_index(board.get_cell(index));
-			int owner_index = get_owner_index(piece_state_index);
-			int total = sente_king_scores[index][sente_attack_count][gote_attack_count][owner_index] +
-					gote_king_scores[index][sente_attack_count][gote_attack_count][owner_index] +
-					piece_table_[index][sente_attack_count][gote_attack_count][piece_state_index];
-			score += total / (TABLE_SCALE / EVAL_SCALE_FACTOR);
+			score += square_score(sente_king_index, gote_king_index, index, sente_attack_count, gote_attack_count,
+					get_piece_state_index(board.get_cell(index)));
 		}
 	};
-	accumulate_squares(0, 64, attacks_any[0].lower(), attacks_multi[0].lower(), attacks_any[1].lower(),
-			attacks_multi[1].lower());
-	accumulate_squares(64, Shogi::BOARD_SIZE - 64, attacks_any[0].upper(), attacks_multi[0].upper(),
-			attacks_any[1].upper(), attacks_multi[1].upper());
+	accumulate_squares(0, 64, state.attacks_any[0].lower(), state.attacks_multi[0].lower(), state.attacks_any[1].lower(),
+			state.attacks_multi[1].lower());
+	accumulate_squares(64, Shogi::BOARD_SIZE - 64, state.attacks_any[0].upper(), state.attacks_multi[0].upper(),
+			state.attacks_any[1].upper(), state.attacks_multi[1].upper());
 
-	return score / EVAL_SCALE_FACTOR;
+	state.total = score;
+	return spatial_score(state);
+}
+
+int Evaluator::update_spatial_score(const BoardState &board, const Shogi::UndoInfo &undo, const SpatialState &parent,
+		SpatialState &state) {
+	auto sente_king_position = board.get_king_position(Turn::SENTE);
+	auto gote_king_position = board.get_king_position(Turn::GOTE);
+
+	if (!sente_king_position.has_value() || !gote_king_position.has_value() ||
+			undo.move.piece_type == PieceType::KING) {
+		return calculate_spatial_score(board, state);
+	}
+
+	int sente_king_index = sente_king_position->to_index();
+	int gote_king_index = gote_king_position->to_index();
+
+	calculate_attacks(board, state);
+
+	const Shogi::Move &move = undo.move;
+	const int from_index = Shogi::to_index(move.from_col, move.from_row);
+	const int to_index = Shogi::to_index(move.to_col, move.to_row);
+	const Cell &moved = board.get_cell(to_index);
+
+	Bitboard changed;
+	for (int turn_index = 0; turn_index < 2; ++turn_index) {
+		changed |= parent.attacks_any[turn_index] ^ state.attacks_any[turn_index];
+		changed |= parent.attacks_multi[turn_index] ^ state.attacks_multi[turn_index];
+	}
+	changed.set(to_index);
+	if (!move.is_drop) {
+		changed.set(from_index);
+	}
+
+	auto attack_count = [](const Bitboard &any, const Bitboard &multi, int index) {
+		return static_cast<int>(any.is_set(index)) + static_cast<int>(multi.is_set(index));
+	};
+
+	int total = parent.total;
+	while (!changed.is_empty()) {
+		const int index = changed.pop_lsb();
+
+		Cell parent_cell = board.get_cell(index);
+		if (index == to_index) {
+			parent_cell = undo.captured_type == PieceType::EMPTY
+					? Cell()
+					: Cell(undo.captured_type, Shogi::opponent(moved.turn), undo.captured_promoted);
+		} else if (!move.is_drop && index == from_index) {
+			parent_cell = Cell(moved.piece_type, moved.turn, moved.is_promoted && !move.is_promotion);
+		}
+
+		total += square_score(sente_king_index, gote_king_index, index,
+				attack_count(state.attacks_any[0], state.attacks_multi[0], index),
+				attack_count(state.attacks_any[1], state.attacks_multi[1], index),
+				get_piece_state_index(board.get_cell(index)));
+		total -= square_score(sente_king_index, gote_king_index, index,
+				attack_count(parent.attacks_any[0], parent.attacks_multi[0], index),
+				attack_count(parent.attacks_any[1], parent.attacks_multi[1], index), get_piece_state_index(parent_cell));
+	}
+
+	state.total = total;
+	return spatial_score(state);
 }
