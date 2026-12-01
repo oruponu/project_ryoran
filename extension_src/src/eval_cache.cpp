@@ -7,10 +7,5 @@ EvalCache::EvalCache() : entries_(ENTRY_COUNT) {
 }
 
 int EvalCache::score(const BoardState &board, uint64_t hash) {
-	Entry &entry = entries_[hash & (ENTRY_COUNT - 1)];
-	if (entry.key != hash) {
-		entry.key = hash;
-		entry.score = board.get_score();
-	}
-	return entry.score;
+	return score(hash, [&board] { return board.get_score(); });
 }

@@ -77,6 +77,20 @@ void run_eval_cache_tests() {
 
 	{
 		EvalCache cache;
+		int calls = 0;
+		auto compute = [&calls] {
+			++calls;
+			return 1234;
+		};
+		const int first = cache.score(11, compute);
+		const int second = cache.score(11, compute);
+		check(calls == 1 && first == 1234 && second == 1234, "eval cache: compute runs only on a miss");
+		const int other = cache.score(12, compute);
+		check(calls == 2 && other == 1234, "eval cache: compute runs for another hash");
+	}
+
+	{
+		EvalCache cache;
 		check(cache.score(a, 0) == a.get_score(), "eval cache: empty table does not match hash 0");
 	}
 
