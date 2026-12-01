@@ -265,6 +265,7 @@ void MoveGenerator::get_legal_moves(BoardState &board, Shogi::MoveList &move_lis
 	}
 
 	// 盤上の駒
+	const Bitboard target_mask = only_captures ? opponent_pieces_bitboard : ~own_pieces_bitboard;
 	for (int piece_type_index = 0; piece_type_index < Shogi::PIECE_TYPE_COUNT; ++piece_type_index) {
 		PieceType piece_type = static_cast<PieceType>(piece_type_index);
 		Bitboard pieces = board.get_pieces(turn, piece_type);
@@ -281,7 +282,7 @@ void MoveGenerator::get_legal_moves(BoardState &board, Shogi::MoveList &move_lis
 			bool is_promoted = promoted_pieces.is_set(from_index);
 
 			Coord from = Coord::from_index(from_index);
-			Bitboard attacks = AttackTable::get_attacks(piece_type, is_promoted, from_index, turn, occupancy) & ~own_pieces_bitboard;
+			Bitboard attacks = AttackTable::get_attacks(piece_type, is_promoted, from_index, turn, occupancy) & target_mask;
 			if (piece_type != PieceType::KING) {
 				if (pin_masks.pinned.is_set(from_index)) {
 					attacks &= pin_masks.valid_ray_masks[from_index];
@@ -296,10 +297,6 @@ void MoveGenerator::get_legal_moves(BoardState &board, Shogi::MoveList &move_lis
 				Coord to = Coord::from_index(to_index);
 
 				bool is_capture = opponent_pieces_bitboard.is_set(to_index);
-
-				if (only_captures && !is_capture) {
-					continue;
-				}
 
 				if (piece_type == PieceType::KING) {
 					Bitboard occupancy_without_king = occupancy;

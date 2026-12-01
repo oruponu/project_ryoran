@@ -3,6 +3,7 @@
 #include "test_support.hpp"
 #include <algorithm>
 #include <format>
+#include <iterator>
 #include <optional>
 #include <span>
 #include <vector>
@@ -514,6 +515,53 @@ void run_check_detection_tests() {
 	check(all_match && checking > 0, "check detection: kifu2 and random playouts");
 }
 
+bool capture_generation_matches(BoardState &board, int &capture_count, int &all_count) {
+	Shogi::MoveList captures;
+	Shogi::MoveList all_moves;
+	MoveGenerator::get_legal_moves(board, captures, true);
+	MoveGenerator::get_legal_moves(board, all_moves, false);
+	std::vector<Move> expected;
+	std::ranges::copy_if(all_moves, std::back_inserter(expected), &Move::is_capture);
+	capture_count += captures.size();
+	all_count += all_moves.size();
+	return std::ranges::equal(captures, expected);
+}
+
+void run_capture_generation_tests() {
+	AttackTable::initialize();
+
+	struct CaptureCase {
+		const char *name;
+		const char *sfen;
+		int capture_count;
+	};
+	constexpr CaptureCase CAPTURE_CASES[] = {
+		{ "king-captures-sente", "8k/9/3g5/3p1p3/4K4/9/9/9/9 b - 1", 1 },
+		{ "king-captures-gote", "9/9/9/9/4k4/3P1P3/5G3/9/K8 w - 1", 1 },
+		{ "pinned-rook-sente", "8k/9/4r4/9/9/9/2p1R4/9/4K4 b - 1", 2 },
+		{ "pinned-rook-gote", "4k4/9/4r1P2/9/9/9/4R4/9/K8 w - 1", 2 },
+		{ "promotion-captures", "2lg4k/2P6/4N1p2/6S2/9/9/9/9/4K4 b - 1", 4 },
+		{ "boundary-captures", "k5Bl1/7pS/9/9/9/9/9/9/4K4 b - 1", 4 },
+		{ "in-check-sente", "8k/9/9/9/2p1r4/3G5/9/9/4K4 b - 1", 1 },
+	};
+	for (const CaptureCase &capture_case : CAPTURE_CASES) {
+		std::optional<BoardState> board = BoardState::from_sfen(capture_case.sfen);
+		int capture_count = 0;
+		int all_count = 0;
+		const bool matches = board.has_value() && capture_generation_matches(*board, capture_count, all_count);
+		check(matches && capture_count == capture_case.capture_count && all_count > capture_count,
+				std::format("capture generation: {}", capture_case.name).c_str());
+	}
+
+	int capture_count = 0;
+	int all_count = 0;
+	bool all_match = true;
+	for (BoardState &board : collect_playout_positions()) {
+		all_match = capture_generation_matches(board, capture_count, all_count) && all_match;
+	}
+	check(all_match && capture_count > 0, "capture generation: kifu2 and random playouts");
+}
+
 } // namespace
 
 void run_zobrist_tests(const std::vector<uint8_t> &data) {
@@ -544,4 +592,5 @@ void run_rules_tests() {
 	run_pawn_attacks_tests();
 	run_given_checkers_tests();
 	run_check_detection_tests();
+	run_capture_generation_tests();
 }
