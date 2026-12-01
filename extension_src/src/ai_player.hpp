@@ -61,6 +61,14 @@ private:
 	// 静止探索を打ち切る深さ
 	static constexpr int QS_PLY_LIMIT = 16;
 
+	struct EvalFrame {
+		uint64_t hash = 0;
+		Evaluator::SpatialState state;
+		Shogi::UndoInfo incoming;
+		uint64_t incoming_hash = 0;
+		bool incoming_is_null = false;
+	};
+
 	std::function<void(const std::string &)> logger_;
 	std::function<void(const std::vector<ScoredMove> &, int)> depth_callback_;
 	std::atomic<bool> stop_requested_ = false;
@@ -82,6 +90,7 @@ private:
 	std::vector<bool> game_history_in_check_;
 	std::unordered_set<uint64_t> game_history_hash_set_;
 	int game_history_length_ = 0;
+	EvalFrame eval_frames_[MAX_PLY];
 
 	[[nodiscard]] int get_move_ordering_score(const BoardState &board, const Shogi::Move &move, int ply);
 	void sort_moves(const BoardState &board, Shogi::Move *first, Shogi::Move *last, int ply);
@@ -92,6 +101,9 @@ private:
 	[[nodiscard]] bool in_check_at(int v) const {
 		return v >= game_history_length_ ? path_in_check_[v - game_history_length_] : game_history_in_check_[v];
 	}
+	void record_move(int ply, const Shogi::UndoInfo &undo, uint64_t child_hash);
+	void record_null_move(int ply, uint64_t parent_hash, uint64_t child_hash);
+	[[nodiscard]] int side_to_move_score(const BoardState &board, uint64_t hash, int ply);
 	void update_killer(int ply, const Shogi::Move &move);
 	void update_history(Shogi::Turn turn, const Shogi::Move &move, int depth);
 	[[nodiscard]] static bool can_use_partial_top(int partial_size, int count);

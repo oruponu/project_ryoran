@@ -68,6 +68,7 @@ public:
 
 	[[nodiscard]] Shogi::Turn get_turn_to_move() const { return turn_to_move_; }
 	[[nodiscard]] int get_score() const { return score_ + Evaluator::calculate_spatial_score(*this); }
+	[[nodiscard]] int get_material_score() const { return score_; }
 
 	[[nodiscard]] bool operator==(const BoardState &other) const {
 		if (turn_to_move_ != other.turn_to_move_) {

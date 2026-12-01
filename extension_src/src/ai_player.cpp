@@ -56,12 +56,6 @@ int score_from_tt(int score, int ply) {
 	return score;
 }
 
-int side_to_move_score(EvalCache &cache, const BoardState &board, uint64_t hash) {
-	assert(hash == board.get_zobrist_hash());
-	int score = cache.score(board, hash);
-	return (board.get_turn_to_move() == Turn::SENTE) ? score : -score;
-}
-
 bool move_tt_move_to_front(Shogi::MoveList &move_list, uint16_t tt_move) {
 	if (tt_move == 0) {
 		return false;
@@ -262,6 +256,52 @@ void AIPlayer::sort_moves(const BoardState &board, Shogi::Move *first, Shogi::Mo
 	std::ranges::copy_n(sorted_moves.begin(), count, first);
 }
 
+void AIPlayer::record_move(int ply, const Shogi::UndoInfo &undo, uint64_t child_hash) {
+	if (ply >= MAX_PLY) {
+		return;
+	}
+	EvalFrame &frame = eval_frames_[ply];
+	frame.incoming = undo;
+	frame.incoming_hash = child_hash;
+	frame.incoming_is_null = false;
+}
+
+void AIPlayer::record_null_move(int ply, uint64_t parent_hash, uint64_t child_hash) {
+	if (ply >= MAX_PLY) {
+		return;
+	}
+	EvalFrame &frame = eval_frames_[ply];
+	frame.incoming.prev_hash = parent_hash;
+	frame.incoming_hash = child_hash;
+	frame.incoming_is_null = true;
+}
+
+int AIPlayer::side_to_move_score(const BoardState &board, uint64_t hash, int ply) {
+	assert(hash == board.get_zobrist_hash());
+	int score = eval_cache_.score(hash, [&] {
+		if (ply >= MAX_PLY) {
+			return board.get_score();
+		}
+		EvalFrame &frame = eval_frames_[ply];
+		const EvalFrame *parent = nullptr;
+		if (ply > 0 && frame.incoming_hash == hash && eval_frames_[ply - 1].hash == frame.incoming.prev_hash) {
+			parent = &eval_frames_[ply - 1];
+		}
+		int spatial_score;
+		if (parent == nullptr) {
+			spatial_score = Evaluator::calculate_spatial_score(board, frame.state);
+		} else if (frame.incoming_is_null) {
+			frame.state = parent->state;
+			spatial_score = Evaluator::spatial_score(frame.state);
+		} else {
+			spatial_score = Evaluator::update_spatial_score(board, frame.incoming, parent->state, frame.state);
+		}
+		frame.hash = hash;
+		return board.get_material_score() + spatial_score;
+	});
+	return (board.get_turn_to_move() == Turn::SENTE) ? score : -score;
+}
+
 void AIPlayer::update_killer(int ply, const Shogi::Move &move) {
 	if (ply >= MAX_PLY) {
 		return;
@@ -384,7 +424,7 @@ int AIPlayer::alpha_beta(BoardState &board, int depth, int ply, int alpha, int b
 	const int extension = (in_check && ply < MAX_PLY) ? 1 : 0;
 
 	const bool prune_node = can_prune_node(in_check, alpha, beta);
-	const int static_eval = prune_node ? side_to_move_score(eval_cache_, board, hash) : 0;
+	const int static_eval = prune_node ? side_to_move_score(board, hash, ply) : 0;
 
 	// Reverse Futility Pruning
 	if (prune_node && reverse_futility_cuts(depth, static_eval, beta)) {
@@ -399,8 +439,9 @@ int AIPlayer::alpha_beta(BoardState &board, int depth, int ply, int alpha, int b
 	}
 
 	// Null Move Pruning
-	if (can_null && depth >= 3 && !in_check && side_to_move_score(eval_cache_, board, hash) >= beta) {
+	if (can_null && depth >= 3 && !in_check && side_to_move_score(board, hash, ply) >= beta) {
 		uint64_t null_hash = board.make_null_move();
+		record_null_move(ply + 1, null_hash, board.get_zobrist_hash());
 		int null_score = -alpha_beta(board, depth - 1 - null_move_reduction(depth), ply + 1, -beta, -beta + 1, end_time, timeout,
 				node_count, false);
 		board.undo_null_move(null_hash);
@@ -462,6 +503,7 @@ int AIPlayer::alpha_beta(BoardState &board, int depth, int ply, int alpha, int b
 		}
 
 		Shogi::UndoInfo undo = board.apply_move(move);
+		record_move(ply + 1, undo, board.get_zobrist_hash());
 
 		int new_depth = depth - 1 + extension;
 		int eval;
@@ -795,7 +837,7 @@ int AIPlayer::quiescence_search(BoardState &board, int alpha, int beta, int ply,
 	const bool can_store = !tt_data.has_value() || tt_data->depth == 0;
 	const int original_alpha = alpha;
 
-	int stand_pat = side_to_move_score(eval_cache_, board, hash);
+	int stand_pat = side_to_move_score(board, hash, ply);
 
 	// 取り合い連鎖が長すぎる場合は打ち切り
 	if (qs_ply >= QS_PLY_LIMIT) {
@@ -846,6 +888,7 @@ int AIPlayer::quiescence_search(BoardState &board, int alpha, int beta, int ply,
 		}
 
 		Shogi::UndoInfo undo = board.apply_move(move);
+		record_move(ply + 1, undo, board.get_zobrist_hash());
 		int eval = -quiescence_search(board, -beta, -alpha, ply + 1, end_time, timeout, node_count, qs_ply + 1);
 		board.undo_move(undo);
 		if (timeout) {
@@ -997,6 +1040,7 @@ std::vector<ScoredMove> AIPlayer::search_top_moves(BoardState board, int count) 
 			}
 
 			Shogi::UndoInfo undo = board.apply_move(move);
+			record_move(1, undo, board.get_zobrist_hash());
 
 			int score = -alpha_beta(board, depth - 1, 1, -beta, -alpha, search_cutoff_time, timeout, total_node_count);
 
