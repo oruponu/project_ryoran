@@ -158,20 +158,17 @@ func _update_button_states() -> void:
 
 
 func _reset_game() -> void:
-	_set_up_game([], {})
+	_set_up_game([])
 	_save_game()
 
 
 func _restore_game() -> void:
 	var saved := GameSave.read(GameConfig.save_path)
-	if saved.is_empty() or not _set_up_game(saved.moves, saved.ending):
+	if saved.is_empty() or not saved.ending.is_empty() or not _set_up_game(saved.moves):
 		_reset_game()
 
 
-func _set_up_game(moves: Array, ending: Dictionary) -> bool:
-	if not ending.is_empty() and not GameEnding.Type.values().has(int(ending.get("type", -1))):
-		return false
-
+func _set_up_game(moves: Array) -> bool:
 	game_state.reset()
 	input_controller.reset()
 	is_game_active = true
@@ -195,11 +192,7 @@ func _set_up_game(moves: Array, ending: Dictionary) -> bool:
 	_update_last_move_highlight()
 	_update_turn_display()
 
-	if not ending.is_empty():
-		_ending = {"type": int(ending.type), "is_sente_win": bool(ending.get("is_sente_win", false))}
-		move_history_panel.add_ending(game_state.move_count + 1, _ending.type, _ending.is_sente_win)
-		is_game_active = false
-	elif _is_ai_turn():
+	if _is_ai_turn():
 		_play_ai_turn()
 	elif _is_checkmated():
 		_ask_checkmate.call_deferred()

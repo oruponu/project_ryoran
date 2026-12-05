@@ -15,6 +15,7 @@ func _initialize() -> void:
 	await _check_save_and_restore()
 	await _check_restore_with_hand()
 	await _check_restore_ended_game()
+	await _check_restore_after_undoing_resignation()
 	await _check_restore_while_mated()
 	await _check_invalid_save()
 	await _check_new_game_clears_save()
@@ -137,10 +138,35 @@ func _check_restore_ended_game() -> void:
 		"ending": {"type": GameEnding.Type.RESIGNATION, "is_sente_win": false},
 	})
 	var main := await _start_main()
-	_expect("再開: 終局した対局は終局したまま戻す", not main.is_game_active and main.game_state.move_count == 1)
-	_expect("再開: 終局の結果を棋譜に戻す", main.move_history_panel.last_entry_text().contains("投了"))
-	_expect("再開: 終局した対局では AI は考えない", not main.is_ai_thinking)
+	_expect("再開: 終局の結果が入った保存ファイルは使わず開始局面から始める", main.sfen_serializer.to_sfen() == START_SFEN and main.game_state.move_history.is_empty() and main.is_game_active)
+	_expect("保存: 終局の結果が入った保存ファイルを空の対局で上書きする", _read_save().get("moves", [1]).is_empty() and _read_save().get("ending", {"x": 1}).is_empty())
+	_expect("再開: 終局の結果が入った保存ファイルでは棋譜にその結果を出さない", not main.move_history_panel.last_entry_text().contains("投了"))
 	await _finish_main(main)
+
+
+func _check_restore_after_undoing_resignation() -> void:
+	_write_save({
+		"version": 1,
+		"moves": [
+			_move(2, 6, 2, 5, PieceState.Type.PAWN),
+			_move(6, 2, 6, 3, PieceState.Type.PAWN),
+			_move(6, 6, 6, 5, PieceState.Type.PAWN),
+			_move(2, 2, 2, 3, PieceState.Type.PAWN),
+		],
+		"ending": {},
+	})
+	var main := await _start_main()
+	main._end_game(GameEnding.Type.RESIGNATION, false)
+	main.common_dialog._on_yes_pressed()
+	await process_frame
+	_expect("保存: 前提として投了した結果を保存している", not _read_save().get("ending", {}).is_empty())
+	main._undo_to_player_turn()
+	_expect("保存: 投了したあとに待ったをしたら終局の結果を保存から除く", _read_save().get("ending", {"x": 1}).is_empty() and _read_save().get("moves", []).size() == 2)
+	await _finish_main(main)
+
+	var restored := await _start_main()
+	_expect("再開: 投了したあとに待ったをした対局は続きから始める", restored.game_state.move_count == 2 and restored.is_game_active)
+	await _finish_main(restored)
 
 
 func _check_invalid_save() -> void:
