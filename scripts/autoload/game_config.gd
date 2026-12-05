@@ -11,6 +11,7 @@ const COL_LABELS: Array[String] = ["９", "８", "７", "６", "５", "４", "�
 const SENNICHITE_COUNT = 4
 const AI_IS_GOTE = true
 const MIN_AI_RESPONSE_TIME_SEC = 0.5
+const PIECE_MOVE_TIME_SEC = 0.25
 const HINT_CANDIDATE_COUNT = 3
 const HINT_WIN_RATE_MARGIN = 0.01
 const AI_SEARCH_TIME_MSEC = 1000

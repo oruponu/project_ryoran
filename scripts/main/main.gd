@@ -31,6 +31,7 @@ var game_dialogs: GameDialogs
 var layout: MainLayout
 var is_game_active: bool = false
 var is_ai_thinking: bool = false
+var is_piece_moving: bool = false
 var _hint_moves: Array[Dictionary] = []
 var _is_hint_shown: bool = false
 var _shogi_engine: ShogiEngine = ShogiEngine.new()
@@ -142,7 +143,7 @@ func _update_button_states() -> void:
 		resign_button.disabled = true
 		return
 
-	if is_ai_thinking:
+	if is_ai_thinking or is_piece_moving:
 		new_game_button.disabled = true
 		undo_button.disabled = true
 		hint_button.disabled = true
@@ -181,7 +182,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	var mouse_button := event as InputEventMouseButton
 	if mouse_button == null or not mouse_button.pressed or mouse_button.button_index != MOUSE_BUTTON_LEFT:
 		return
-	if not is_game_active or is_ai_thinking:
+	if not is_game_active or is_ai_thinking or is_piece_moving:
 		return
 
 	var is_touch := mouse_button.device == InputEvent.DEVICE_ID_EMULATION
@@ -214,7 +215,10 @@ func _on_move_submitted(state: PieceState, col: int, row: int, mode: PromotionMo
 	engine_worker.stop()
 	_clear_hint()
 
+	is_piece_moving = true
+	_update_button_states()
 	var record: MoveRecord = await move_executor.execute(state, col, row, mode)
+	is_piece_moving = false
 	_finish_turn(record)
 
 

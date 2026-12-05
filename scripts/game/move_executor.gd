@@ -25,7 +25,7 @@ func execute(state: PieceState, col: int, row: int, mode: PromotionMode.Type) ->
 	var move_record := MoveRecord.new(state, state.current_col, state.current_row, col, row)
 
 	if state.is_in_hand():
-		_execute_drop(state, col, row)
+		await _execute_drop(state, col, row)
 	else:
 		await _execute_move(state, col, row, move_record, mode)
 
@@ -37,11 +37,12 @@ func _execute_move(state: PieceState, col: int, row: int, move_record: MoveRecor
 	if captured_state != null:
 		move_record.captured_promoted = captured_state.is_promoted
 		_game_state.capture(captured_state)
-		_board_view.capture_piece(captured_state)
 		move_record.captured_state = captured_state
 
 	_game_state.move_piece(state, col, row)
-	_board_view.place_piece(state)
+	await _board_view.move_piece(state)
+	if captured_state != null:
+		_board_view.capture_piece(captured_state)
 
 	_audio_stream_player.play_place()
 
@@ -50,7 +51,7 @@ func _execute_move(state: PieceState, col: int, row: int, move_record: MoveRecor
 
 func _execute_drop(state: PieceState, col: int, row: int) -> void:
 	_game_state.drop_piece(state, col, row)
-	_board_view.drop_piece(state)
+	await _board_view.drop_piece(state)
 
 	_audio_stream_player.play_place()
 

@@ -22,9 +22,14 @@ func _initialize() -> void:
 	_check_horizontal_stand(main)
 	await _check_flip_during_tween(main)
 	await _check_rebuild(main)
+	await _check_move_animation(main)
+	await _check_drop_animation(main)
+	await _check_capture_after_landing(main)
+	await _check_input_blocked_while_moving(main)
 
 	main.queue_free()
-	await process_frame
+	for i in 10:
+		await process_frame
 
 	print("== board_view_selftest: %s ==" % ("FAIL (%d)" % _failures if _failures > 0 else "ALL PASS"))
 	quit(1 if _failures > 0 else 0)
@@ -364,3 +369,81 @@ func _check_flip_during_tween(main: Node2D) -> void:
 
 	stand.set_horizontal(false)
 	_expect("縦並びに戻す: 並べ直しの途中で切り替えた駒も元の位置に来る", visible_piece.position == vertical_position)
+
+
+func _wait_for_animation() -> void:
+	await create_timer(0.5).timeout
+
+
+func _check_move_animation(main: Node2D) -> void:
+	var board_view = main.board_view
+	var state: PieceState = main.game_state.get_piece(2, 6)
+	var piece: Piece = board_view._node_for(state)
+
+	board_view.hold(state)
+	main.game_state.move_piece(state, 2, 5)
+	board_view.move_piece(state)
+	_expect("駒を動かす: 持ち上げを終える", not piece.is_held and not piece.follows_mouse)
+	_expect("駒を動かす: すぐには移動先に着かない", piece.position != _cell_position(2, 5))
+	_expect("駒を動かす: 動いている駒はほかの駒より手前に描く", piece.z_index > 0)
+
+	await _wait_for_animation()
+	_expect("駒を動かす: 移動先のマスに着く", piece.position == _cell_position(2, 5))
+	_expect("駒を動かす: 着いたら描く順を戻す", piece.z_index == 0)
+
+
+func _check_drop_animation(main: Node2D) -> void:
+	var board_view = main.board_view
+	var stand: PieceStand = main.sente_piece_stand
+	var state: PieceState = main.game_state.get_piece(4, 2)
+	main.game_state.capture(state)
+	board_view.capture_piece(state)
+	stand.update_layout(true)
+	var piece: Piece = board_view._node_for(state)
+	var stand_position: Vector2 = board_view.position_of(state)
+
+	main.game_state.drop_piece(state, 4, 4)
+	board_view.drop_piece(state)
+	_expect("駒を打つ: 駒を盤に移す", piece.get_parent() == main.board)
+	_expect("駒を打つ: 駒台の位置から動き始める", piece.position.distance_to(stand_position) < 1.0)
+
+	await _wait_for_animation()
+	_expect("駒を打つ: 打ったマスに着く", piece.position == _cell_position(4, 4))
+	_expect("駒を打つ: 着いたら描く順を戻す", piece.z_index == 0)
+
+
+func _check_capture_after_landing(main: Node2D) -> void:
+	var state: PieceState = main.game_state.get_piece(2, 5)
+	var captured_state: PieceState = main.game_state.get_piece(2, 2)
+	var captured_piece: Piece = main.board_view._node_for(captured_state)
+
+	main.move_executor.execute(state, 2, 2, PromotionMode.Type.FORCE_STAY)
+	_expect("駒を取る: 動かした駒が着くまでは取られる駒を盤に残す", captured_piece.get_parent() == main.board)
+
+	await _wait_for_animation()
+	_expect("駒を取る: 着いたら取った駒を駒台に送る", captured_piece.get_parent() == main.sente_piece_stand)
+	_expect("駒を取る: 動かした駒は移動先に着く", main.board_view._node_for(state).position == _cell_position(2, 2))
+
+
+func _check_input_blocked_while_moving(main: Node2D) -> void:
+	main._reset_game()
+	await process_frame
+
+	var state: PieceState = main.game_state.get_piece(6, 6)
+	main._on_move_submitted(state, 6, 5, PromotionMode.Type.FORCE_STAY)
+	_expect("着手: 駒が動いている間は新規対局を押せない", main.new_game_button.disabled)
+	_expect("着手: 駒が動いている間は投了を押せない", main.resign_button.disabled)
+
+	var event := InputEventMouseButton.new()
+	event.button_index = MOUSE_BUTTON_LEFT
+	event.pressed = true
+	event.position = main.board.to_global(_cell_position(2, 6))
+	main._unhandled_input(event)
+	_expect("着手: 駒が動いている間はクリックを無視する", main.input_controller._holding_state == null)
+
+	var deadline := Time.get_ticks_msec() + 10000
+	while main.game_state.move_count < 2 and Time.get_ticks_msec() < deadline:
+		await process_frame
+	await _wait_for_animation()
+	_expect("着手: 駒が着いたあと AI が指す", main.game_state.move_count == 2)
+	_expect("着手: AI の駒が動き終えたら新規対局を押せる", not main.new_game_button.disabled)

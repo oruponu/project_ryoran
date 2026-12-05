@@ -3,6 +3,9 @@ class_name BoardView
 extends RefCounted
 
 
+const MOVING_Z_INDEX = 10
+
+
 var _game_state: GameState
 var _board: Board
 var _sente_piece_stand: PieceStand
@@ -100,6 +103,12 @@ func place_piece(state: PieceState) -> void:
 	piece.position = GameConfig.cell_to_position(state.current_col, state.current_row)
 
 
+func move_piece(state: PieceState) -> void:
+	var piece := _node_for(state)
+	piece.set_held(false, false)
+	await _slide_to_cell(piece, state)
+
+
 func capture_piece(state: PieceState) -> void:
 	_stand_for(state).add_piece(_node_for(state))
 
@@ -112,10 +121,19 @@ func drop_piece(state: PieceState) -> void:
 	piece.reparent(_board)
 	piece.visible = true
 
-	piece.position = GameConfig.cell_to_position(state.current_col, state.current_row)
-
 	if source_stand is PieceStand:
 		source_stand.update_layout()
+
+	await _slide_to_cell(piece, state)
+
+
+func _slide_to_cell(piece: Piece, state: PieceState) -> void:
+	var target := GameConfig.cell_to_position(state.current_col, state.current_row)
+	piece.z_index = MOVING_Z_INDEX
+	var tween := piece.create_tween()
+	tween.tween_property(piece, "position", target, GameConfig.PIECE_MOVE_TIME_SEC).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	await tween.finished
+	piece.z_index = 0
 
 
 func return_to_stand(state: PieceState) -> void:
