@@ -201,6 +201,8 @@ func _set_up_game(moves: Array, ending: Dictionary) -> bool:
 		is_game_active = false
 	elif _is_ai_turn():
 		_play_ai_turn()
+	elif _is_checkmated():
+		_ask_checkmate.call_deferred()
 	else:
 		engine_worker.request_analysis()
 	_update_button_states()
@@ -312,13 +314,8 @@ func _finish_turn(record: MoveRecord) -> void:
 		GameReferee.Outcome.CHECKMATE:
 			if _is_ai_turn():
 				await _end_game(GameEnding.Type.RESIGNATION, is_gote_turn)
-				return
-
-			var chose_to_resign: bool = await game_dialogs.request_checkmate(is_gote_turn)
-			if chose_to_resign:
-				await _end_game(GameEnding.Type.RESIGNATION, is_gote_turn)
 			else:
-				_undo_to_player_turn()
+				await _ask_checkmate()
 			return
 		GameReferee.Outcome.CHECK:
 			check_label.play_animation()
@@ -328,6 +325,20 @@ func _finish_turn(record: MoveRecord) -> void:
 		_play_ai_turn()
 	else:
 		engine_worker.request_analysis()
+
+
+func _ask_checkmate() -> void:
+	var is_gote_turn := game_state.is_gote_turn()
+	var chose_to_resign: bool = await game_dialogs.request_checkmate(is_gote_turn)
+	if chose_to_resign:
+		await _end_game(GameEnding.Type.RESIGNATION, is_gote_turn)
+	else:
+		_undo_to_player_turn()
+
+
+func _is_checkmated() -> bool:
+	var position := _shogi_engine.inspect_position(sfen_serializer.to_sfen())
+	return position["in_check"] and not position["has_legal_move"]
 
 
 func _decide_promotion() -> bool:

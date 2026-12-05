@@ -2,6 +2,7 @@ extends SceneTree
 
 
 const SAVE_PATH = "user://save_selftest.json"
+const SENTE_MATED_MOVES = '[{"from_col":4,"from_row":8,"is_drop":false,"is_promotion":false,"piece_type":0,"to_col":3,"to_row":7},{"from_col":6,"from_row":2,"is_drop":false,"is_promotion":false,"piece_type":7,"to_col":6,"to_row":3},{"from_col":3,"from_row":6,"is_drop":false,"is_promotion":false,"piece_type":7,"to_col":3,"to_row":5},{"from_col":2,"from_row":0,"is_drop":false,"is_promotion":false,"piece_type":4,"to_col":2,"to_row":1},{"from_col":7,"from_row":7,"is_drop":false,"is_promotion":false,"piece_type":1,"to_col":8,"to_row":7},{"from_col":1,"from_row":2,"is_drop":false,"is_promotion":false,"piece_type":7,"to_col":1,"to_row":3},{"from_col":1,"from_row":6,"is_drop":false,"is_promotion":false,"piece_type":7,"to_col":1,"to_row":5},{"from_col":1,"from_row":3,"is_drop":false,"is_promotion":false,"piece_type":7,"to_col":1,"to_row":4},{"from_col":3,"from_row":7,"is_drop":false,"is_promotion":false,"piece_type":0,"to_col":2,"to_row":7},{"from_col":1,"from_row":4,"is_drop":false,"is_promotion":false,"piece_type":7,"to_col":1,"to_row":5},{"from_col":6,"from_row":8,"is_drop":false,"is_promotion":false,"piece_type":4,"to_col":7,"to_row":7},{"from_col":1,"from_row":5,"is_drop":false,"is_promotion":true,"piece_type":7,"to_col":1,"to_row":6},{"from_col":2,"from_row":7,"is_drop":false,"is_promotion":false,"piece_type":0,"to_col":3,"to_row":7},{"from_col":1,"from_row":6,"is_drop":false,"is_promotion":false,"piece_type":7,"to_col":1,"to_row":7},{"from_col":3,"from_row":7,"is_drop":false,"is_promotion":false,"piece_type":0,"to_col":4,"to_row":7},{"from_col":1,"from_row":7,"is_drop":false,"is_promotion":false,"piece_type":7,"to_col":0,"to_row":8},{"from_col":4,"from_row":7,"is_drop":false,"is_promotion":false,"piece_type":0,"to_col":3,"to_row":6},{"from_col":-1,"from_row":-1,"is_drop":true,"is_promotion":false,"piece_type":2,"to_col":0,"to_row":3},{"from_col":3,"from_row":6,"is_drop":false,"is_promotion":false,"piece_type":0,"to_col":2,"to_row":7},{"from_col":1,"from_row":1,"is_drop":false,"is_promotion":true,"piece_type":1,"to_col":1,"to_row":8},{"from_col":2,"from_row":7,"is_drop":false,"is_promotion":false,"piece_type":0,"to_col":3,"to_row":7},{"from_col":-1,"from_row":-1,"is_drop":true,"is_promotion":false,"piece_type":6,"to_col":3,"to_row":6},{"from_col":3,"from_row":7,"is_drop":false,"is_promotion":false,"piece_type":0,"to_col":4,"to_row":7},{"from_col":3,"from_row":6,"is_drop":false,"is_promotion":true,"piece_type":6,"to_col":3,"to_row":8},{"from_col":4,"from_row":7,"is_drop":false,"is_promotion":false,"piece_type":0,"to_col":3,"to_row":8},{"from_col":-1,"from_row":-1,"is_drop":true,"is_promotion":false,"piece_type":3,"to_col":2,"to_row":7},{"from_col":3,"from_row":8,"is_drop":false,"is_promotion":false,"piece_type":0,"to_col":4,"to_row":8},{"from_col":1,"from_row":8,"is_drop":false,"is_promotion":false,"piece_type":1,"to_col":2,"to_row":8},{"from_col":4,"from_row":8,"is_drop":false,"is_promotion":false,"piece_type":0,"to_col":5,"to_row":7},{"from_col":2,"from_row":8,"is_drop":false,"is_promotion":false,"piece_type":1,"to_col":5,"to_row":8}]'
 const START_SFEN = "lnsgkgsnl/1r5b1/ppppppppp/9/9/9/PPPPPPPPP/1B5R1/LNSGKGSNL b - 1"
 
 
@@ -14,6 +15,7 @@ func _initialize() -> void:
 	await _check_save_and_restore()
 	await _check_restore_with_hand()
 	await _check_restore_ended_game()
+	await _check_restore_while_mated()
 	await _check_invalid_save()
 	await _check_new_game_clears_save()
 
@@ -167,4 +169,26 @@ func _check_new_game_clears_save() -> void:
 	main._reset_game()
 	await process_frame
 	_expect("保存: 新規対局で保存した手を消す", _read_save().get("moves", [1]).is_empty())
+	await _finish_main(main)
+
+
+func _check_restore_while_mated() -> void:
+	var moves: Array = JSON.parse_string(SENTE_MATED_MOVES)
+	_write_save({"version": 1, "moves": moves, "ending": {}})
+	var main := await _start_main()
+	_expect("再開: 詰まされた局面なら投了するかを聞き直す", main.common_dialog.visible and main.common_dialog.message_label.text.contains("詰まされました"))
+
+	main.common_dialog._on_no_pressed()
+	await process_frame
+	_expect("再開: 聞き直しで待ったを選ぶと自分の手番まで戻す", main.game_state.move_count == moves.size() - 2 and main.is_game_active)
+	await _finish_main(main)
+
+	_write_save({"version": 1, "moves": moves, "ending": {}})
+	main = await _start_main()
+	main.common_dialog._on_yes_pressed()
+	await process_frame
+	main.common_dialog._on_yes_pressed()
+	await process_frame
+	_expect("再開: 聞き直しで投了を選ぶと終局する", not main.is_game_active)
+	_expect("保存: 聞き直しで投了した結果を保存する", _read_save().get("ending", {}).get("is_sente_win", true) == false)
 	await _finish_main(main)
