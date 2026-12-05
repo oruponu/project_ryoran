@@ -14,6 +14,7 @@ var _failures := 0
 
 
 func _initialize() -> void:
+	root.get_node("GameConfig").save_path = ""
 	_check_book()
 	_check_ordering("非定跡・先手番", NON_BOOK_SENTE_SFEN)
 	_check_ordering("非定跡・後手番", NON_BOOK_GOTE_SFEN)

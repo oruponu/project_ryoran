@@ -32,6 +32,7 @@ var layout: MainLayout
 var is_game_active: bool = false
 var is_ai_thinking: bool = false
 var is_piece_moving: bool = false
+var _ending: Dictionary = {}
 var _hint_moves: Array[Dictionary] = []
 var _is_hint_shown: bool = false
 var _shogi_engine: ShogiEngine = ShogiEngine.new()
@@ -84,7 +85,7 @@ func _ready() -> void:
 	get_tree().root.size_changed.connect(layout.update, CONNECT_DEFERRED)
 	layout.update()
 
-	_reset_game()
+	_restore_game()
 
 
 func _on_history_entries_changed() -> void:
@@ -157,25 +158,90 @@ func _update_button_states() -> void:
 
 
 func _reset_game() -> void:
+	_set_up_game([], {})
+	_save_game()
+
+
+func _restore_game() -> void:
+	var saved := GameSave.read(GameConfig.save_path)
+	if saved.is_empty() or not _set_up_game(saved.moves, saved.ending):
+		_reset_game()
+
+
+func _set_up_game(moves: Array, ending: Dictionary) -> bool:
+	if not ending.is_empty() and not GameEnding.Type.values().has(int(ending.get("type", -1))):
+		return false
+
 	game_state.reset()
 	input_controller.reset()
 	is_game_active = true
 	is_ai_thinking = false
+	_ending = {}
 	_clear_hint()
 
-	_update_turn_display()
 	engine_worker.stop()
 	win_rate_bar.reset_bar(true)
 	game_state.setup_starting_position()
-	board_view.rebuild()
 	game_referee.start()
 	move_history_panel.clear()
 	move_history_panel.add_game_start(game_state.move_count)
 	check_label.cancel_animation()
-	if _is_ai_turn():
+
+	for move: Variant in moves:
+		if not _replay_move(move):
+			return false
+
+	board_view.rebuild()
+	_update_last_move_highlight()
+	_update_turn_display()
+
+	if not ending.is_empty():
+		_ending = {"type": int(ending.type), "is_sente_win": bool(ending.get("is_sente_win", false))}
+		move_history_panel.add_ending(game_state.move_count + 1, _ending.type, _ending.is_sente_win)
+		is_game_active = false
+	elif _is_ai_turn():
 		_play_ai_turn()
 	else:
 		engine_worker.request_analysis()
+	_update_button_states()
+	return true
+
+
+func _replay_move(saved_move: Variant) -> bool:
+	if not saved_move is Dictionary:
+		return false
+
+	var legal_moves: Array = _shogi_engine.get_legal_moves(sfen_serializer.to_sfen())
+	var matches := legal_moves.filter(func(move: Dictionary) -> bool: return _is_same_move(move, saved_move))
+	if matches.is_empty():
+		return false
+
+	var move: Dictionary = matches[0]
+	var record := move_executor.apply_without_view(_find_moving_piece(move), move.to_col, move.to_row, move.is_promotion)
+	game_referee.commit(record)
+	var prev_record: MoveRecord = game_state.move_history[-2] if game_state.move_history.size() >= 2 else null
+	move_history_panel.add_move(game_state.move_count, record, prev_record)
+	return true
+
+
+func _is_same_move(move: Dictionary, saved_move: Dictionary) -> bool:
+	if move.is_drop != saved_move.get("is_drop") or move.is_promotion != saved_move.get("is_promotion"):
+		return false
+	if move.to_col != saved_move.get("to_col") or move.to_row != saved_move.get("to_row"):
+		return false
+	if move.is_drop:
+		return move.piece_type == saved_move.get("piece_type")
+	return move.from_col == saved_move.get("from_col") and move.from_row == saved_move.get("from_row")
+
+
+func _find_moving_piece(move: Dictionary) -> PieceState:
+	if move.is_drop:
+		return game_state.find_hand_piece(game_state.is_gote_turn(), move.piece_type)
+	return game_state.get_piece(move.from_col, move.from_row)
+
+
+func _save_game() -> void:
+	GameSave.write(GameConfig.save_path, game_state.move_history, _ending)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -224,6 +290,7 @@ func _on_move_submitted(state: PieceState, col: int, row: int, mode: PromotionMo
 
 func _finish_turn(record: MoveRecord) -> void:
 	var outcome := game_referee.commit(record)
+	_save_game()
 	_update_button_states()
 	_update_last_move_highlight()
 	_update_turn_display()
@@ -315,12 +382,7 @@ func _on_search_completed(move: Dictionary) -> void:
 		is_ai_thinking = false
 		return
 
-	var state: PieceState = null
-	if move.is_drop:
-		state = game_state.find_hand_piece(GameConfig.AI_IS_GOTE, move.piece_type)
-	else:
-		state = game_state.get_piece(move.from_col, move.from_row)
-
+	var state := _find_moving_piece(move)
 	if state == null:
 		push_error("AIの着手を実行できません（対象の駒が見つかりません）")
 		is_ai_thinking = false
@@ -338,6 +400,8 @@ func _end_game(ending: GameEnding.Type, is_sente_win: bool) -> void:
 	engine_worker.stop()
 	_clear_hint()
 	move_history_panel.add_ending(game_state.move_count + 1, ending, is_sente_win)
+	_ending = {"type": ending, "is_sente_win": is_sente_win}
+	_save_game()
 	check_label.cancel_animation()
 	await game_dialogs.show_result(game_state.move_count, ending, is_sente_win)
 	is_game_active = false
@@ -353,6 +417,7 @@ func _undo_to_player_turn() -> void:
 	if _is_ai_turn():
 		_undo_last_move()
 
+	_save_game()
 	engine_worker.request_analysis()
 
 
@@ -369,6 +434,7 @@ func _undo_last_move() -> void:
 	move_executor.undo(last_move)
 
 	is_game_active = true
+	_ending = {}
 	_update_last_move_highlight()
 	_update_turn_display()
 	_update_button_states()

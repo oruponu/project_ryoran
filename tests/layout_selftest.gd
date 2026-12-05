@@ -9,6 +9,7 @@ var _failures := 0
 
 
 func _initialize() -> void:
+	root.get_node("GameConfig").save_path = ""
 	var scene: PackedScene = load("res://scenes/main/main.tscn")
 	var main: Node2D = scene.instantiate()
 	root.add_child(main)

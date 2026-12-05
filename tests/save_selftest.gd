@@ -1,0 +1,170 @@
+extends SceneTree
+
+
+const SAVE_PATH = "user://save_selftest.json"
+const START_SFEN = "lnsgkgsnl/1r5b1/ppppppppp/9/9/9/PPPPPPPPP/1B5R1/LNSGKGSNL b - 1"
+
+
+var _failures := 0
+
+
+func _initialize() -> void:
+	root.get_node("GameConfig").save_path = SAVE_PATH
+
+	await _check_save_and_restore()
+	await _check_restore_with_hand()
+	await _check_restore_ended_game()
+	await _check_invalid_save()
+	await _check_new_game_clears_save()
+
+	DirAccess.remove_absolute(SAVE_PATH)
+	print("== save_selftest: %s ==" % ("FAIL (%d)" % _failures if _failures > 0 else "ALL PASS"))
+	quit(1 if _failures > 0 else 0)
+
+
+func _expect(label: String, condition: bool) -> void:
+	if condition:
+		print("PASS: ", label)
+	else:
+		_failures += 1
+		print("FAIL: ", label)
+
+
+func _start_main() -> Node2D:
+	var scene: PackedScene = load("res://scenes/main/main.tscn")
+	var main: Node2D = scene.instantiate()
+	root.add_child(main)
+	await process_frame
+	return main
+
+
+func _finish_main(main: Node2D) -> void:
+	main.engine_worker.stop()
+	var deadline := Time.get_ticks_msec() + 10000
+	while main.engine_worker._thread != null and Time.get_ticks_msec() < deadline:
+		await process_frame
+	main.queue_free()
+	for i in 10:
+		await process_frame
+
+
+func _write_save(data: Variant) -> void:
+	var file := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
+	file.store_string(data if data is String else JSON.stringify(data))
+	file.close()
+
+
+func _read_save() -> Dictionary:
+	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(SAVE_PATH))
+	return data if data is Dictionary else {}
+
+
+func _move(from_col: int, from_row: int, to_col: int, to_row: int, piece_type: PieceState.Type, is_promotion: bool = false) -> Dictionary:
+	return {
+		"from_col": from_col,
+		"from_row": from_row,
+		"to_col": to_col,
+		"to_row": to_row,
+		"is_drop": from_col == -1,
+		"piece_type": piece_type,
+		"is_promotion": is_promotion,
+	}
+
+
+func _check_save_and_restore() -> void:
+	DirAccess.remove_absolute(SAVE_PATH)
+	var main := await _start_main()
+	_expect("再開: 保存がなければ開始局面から始める", main.sfen_serializer.to_sfen() == START_SFEN)
+
+	var state: PieceState = main.game_state.get_piece(2, 6)
+	main._on_move_submitted(state, 2, 5, PromotionMode.Type.FORCE_STAY)
+	var deadline := Time.get_ticks_msec() + 10000
+	while (main.game_state.move_count < 2 or main.is_ai_thinking) and Time.get_ticks_msec() < deadline:
+		await process_frame
+	_expect("保存: 前提として AI が指し返している", main.game_state.move_count == 2)
+
+	var saved := _read_save()
+	_expect("保存: 指した手を保存する", saved.get("moves", []).size() == 2)
+	_expect("保存: 対局中は終局の結果を保存しない", saved.get("ending", {"x": 1}).is_empty())
+
+	var sfen: String = main.sfen_serializer.to_sfen()
+	var panel_text: String = main.move_history_panel.last_entry_text()
+	await _finish_main(main)
+
+	var restored := await _start_main()
+	_expect("再開: 保存した局面から始める", restored.sfen_serializer.to_sfen() == sfen)
+	_expect("再開: 指した手の記録を戻す", restored.game_state.move_history.size() == 2)
+	_expect("再開: 棋譜を戻す", restored.move_history_panel.last_entry_text() == panel_text)
+	_expect("再開: 最終手のハイライトを表示する", restored.board._last_move_rect != null)
+	_expect("再開: 自分の手番なら AI は考えない", not restored.is_ai_thinking)
+	_expect("再開: 待ったを押せる", not restored.undo_button.disabled)
+
+	restored._undo_to_player_turn()
+	_expect("再開: 待ったで開始局面に戻る", restored.sfen_serializer.to_sfen() == START_SFEN)
+	_expect("保存: 待ったをしたら戻した手を保存から除く", _read_save().get("moves", [1]).is_empty())
+	await _finish_main(restored)
+
+
+func _check_restore_with_hand() -> void:
+	_write_save({
+		"version": 1,
+		"moves": [
+			_move(2, 6, 2, 5, PieceState.Type.PAWN),
+			_move(6, 2, 6, 3, PieceState.Type.PAWN),
+			_move(1, 7, 7, 1, PieceState.Type.BISHOP, true),
+		],
+		"ending": {},
+	})
+	var main := await _start_main()
+	var bishop: PieceState = main.game_state.get_piece(7, 1)
+	_expect("再開: 成った駒を戻す", bishop != null and bishop.is_promoted and not bishop.is_gote)
+	var hand_bishop: PieceState = main.game_state.find_hand_piece(false, PieceState.Type.BISHOP)
+	_expect("再開: 取った駒を持ち駒に戻す", hand_bishop != null)
+	if hand_bishop != null:
+		var hand_piece: Piece = main.board_view._node_for(hand_bishop)
+		_expect("再開: 持ち駒を駒台に表示する", hand_piece.get_parent() == main.sente_piece_stand and hand_piece.visible)
+	_expect("再開: 成った駒の文字を戻す", main.board_view._node_for(bishop).label.text == "馬")
+	_expect("再開: AI の手番なら AI が考え始める", main.is_ai_thinking)
+	await _finish_main(main)
+
+
+func _check_restore_ended_game() -> void:
+	_write_save({
+		"version": 1,
+		"moves": [_move(2, 6, 2, 5, PieceState.Type.PAWN)],
+		"ending": {"type": GameEnding.Type.RESIGNATION, "is_sente_win": false},
+	})
+	var main := await _start_main()
+	_expect("再開: 終局した対局は終局したまま戻す", not main.is_game_active and main.game_state.move_count == 1)
+	_expect("再開: 終局の結果を棋譜に戻す", main.move_history_panel.last_entry_text().contains("投了"))
+	_expect("再開: 終局した対局では AI は考えない", not main.is_ai_thinking)
+	await _finish_main(main)
+
+
+func _check_invalid_save() -> void:
+	_write_save({
+		"version": 1,
+		"moves": [_move(2, 6, 2, 3, PieceState.Type.PAWN)],
+		"ending": {},
+	})
+	var main := await _start_main()
+	_expect("再開: 指せない手が入った保存ファイルは使わず開始局面から始める", main.sfen_serializer.to_sfen() == START_SFEN and main.game_state.move_history.is_empty())
+	await _finish_main(main)
+
+	_write_save("{broken")
+	main = await _start_main()
+	_expect("再開: 読めない保存ファイルは使わず開始局面から始める", main.sfen_serializer.to_sfen() == START_SFEN)
+	await _finish_main(main)
+
+
+func _check_new_game_clears_save() -> void:
+	_write_save({
+		"version": 1,
+		"moves": [_move(2, 6, 2, 5, PieceState.Type.PAWN), _move(6, 2, 6, 3, PieceState.Type.PAWN)],
+		"ending": {},
+	})
+	var main := await _start_main()
+	main._reset_game()
+	await process_frame
+	_expect("保存: 新規対局で保存した手を消す", _read_save().get("moves", [1]).is_empty())
+	await _finish_main(main)

@@ -68,14 +68,15 @@ func rebuild() -> void:
 	_sente_piece_stand.hide_count_labels()
 	_gote_piece_stand.hide_count_labels()
 
-	if not _game_state.sente_hand.is_empty() or not _game_state.gote_hand.is_empty():
-		push_error("BoardView.rebuild: 持ち駒ありの再構築は未対応です")
-
 	for row in range(GameConfig.BOARD_ROWS):
 		for col in range(GameConfig.BOARD_COLS):
 			var state := _game_state.get_piece(col, row)
 			if state != null:
 				_spawn_piece_for(state)
+
+	for state in _game_state.sente_hand + _game_state.gote_hand:
+		_spawn_piece_for(state)
+		_stand_for(state).add_piece(_node_for(state), true)
 
 
 func hold(state: PieceState, follows: bool = true) -> void:

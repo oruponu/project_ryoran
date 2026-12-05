@@ -18,6 +18,9 @@ const AI_SEARCH_TIME_MSEC = 1000
 const ANALYSIS_TIME_MSEC = 30000
 
 
+var save_path := "user://game.json"
+
+
 func cell_to_position(col: int, row: int) -> Vector2:
 	return Vector2(
 		(col * GRID_SIZE) + (GRID_SIZE / 2.0),

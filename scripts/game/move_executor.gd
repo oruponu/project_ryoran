@@ -32,12 +32,31 @@ func execute(state: PieceState, col: int, row: int, mode: PromotionMode.Type) ->
 	return move_record
 
 
-func _execute_move(state: PieceState, col: int, row: int, move_record: MoveRecord, mode: PromotionMode.Type) -> void:
+func apply_without_view(state: PieceState, col: int, row: int, is_promotion: bool) -> MoveRecord:
+	var move_record := MoveRecord.new(state, state.current_col, state.current_row, col, row)
+
+	if state.is_in_hand():
+		_game_state.drop_piece(state, col, row)
+		return move_record
+
+	_capture_at(col, row, move_record)
+	_game_state.move_piece(state, col, row)
+	if is_promotion:
+		_promote(state, move_record)
+	return move_record
+
+
+func _capture_at(col: int, row: int, move_record: MoveRecord) -> PieceState:
 	var captured_state := _game_state.get_piece(col, row)
 	if captured_state != null:
 		move_record.captured_promoted = captured_state.is_promoted
 		_game_state.capture(captured_state)
 		move_record.captured_state = captured_state
+	return captured_state
+
+
+func _execute_move(state: PieceState, col: int, row: int, move_record: MoveRecord, mode: PromotionMode.Type) -> void:
+	var captured_state := _capture_at(col, row, move_record)
 
 	_game_state.move_piece(state, col, row)
 	var promotes_while_moving := mode == PromotionMode.Type.FORCE_PROMOTE
