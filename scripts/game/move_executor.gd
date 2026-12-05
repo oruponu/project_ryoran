@@ -40,13 +40,21 @@ func _execute_move(state: PieceState, col: int, row: int, move_record: MoveRecor
 		move_record.captured_state = captured_state
 
 	_game_state.move_piece(state, col, row)
-	await _board_view.move_piece(state)
+	var promotes_while_moving := mode == PromotionMode.Type.FORCE_PROMOTE
+	if promotes_while_moving:
+		_promote(state, move_record)
+	var flip_tween: Tween = await _board_view.move_piece(state, promotes_while_moving)
 	if captured_state != null:
 		_board_view.capture_piece(captured_state)
 
 	_audio_stream_player.play_place()
 
-	await _handle_promotion(state, move_record, mode)
+	if flip_tween != null and flip_tween.is_running():
+		await flip_tween.finished
+
+	if mode == PromotionMode.Type.ASK_USER and await _promotion_decider.call():
+		_promote(state, move_record)
+		await _board_view.flip_piece(state)
 
 
 func _execute_drop(state: PieceState, col: int, row: int) -> void:
@@ -77,17 +85,6 @@ func undo(record: MoveRecord) -> void:
 		_board_view.revive_piece(record.captured_state)
 
 
-func _handle_promotion(state: PieceState, move_record: MoveRecord, mode: PromotionMode.Type) -> void:
-	var should_promote := false
-	match mode:
-		PromotionMode.Type.ASK_USER:
-			should_promote = await _promotion_decider.call()
-		PromotionMode.Type.FORCE_PROMOTE:
-			should_promote = true
-		PromotionMode.Type.FORCE_STAY:
-			should_promote = false
-
-	if should_promote:
-		_game_state.set_promoted(state, true)
-		await _board_view.flip_piece(state)
-		move_record.is_promotion = true
+func _promote(state: PieceState, move_record: MoveRecord) -> void:
+	_game_state.set_promoted(state, true)
+	move_record.is_promotion = true

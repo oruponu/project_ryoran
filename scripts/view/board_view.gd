@@ -103,10 +103,12 @@ func place_piece(state: PieceState) -> void:
 	piece.position = GameConfig.cell_to_position(state.current_col, state.current_row)
 
 
-func move_piece(state: PieceState) -> void:
+func move_piece(state: PieceState, flips: bool = false) -> Tween:
 	var piece := _node_for(state)
 	piece.set_held(false, false)
+	var flip_tween: Tween = piece.start_flip() if flips else null
 	await _slide_to_cell(piece, state)
+	return flip_tween
 
 
 func capture_piece(state: PieceState) -> void:

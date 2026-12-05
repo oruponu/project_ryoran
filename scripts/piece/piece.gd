@@ -67,6 +67,10 @@ func set_held(held: bool, follows: bool) -> void:
 
 
 func play_flip() -> void:
+	await start_flip().finished
+
+
+func start_flip() -> Tween:
 	var half_time := FLIP_TIME_SEC / 2.0
 	var tween := create_tween()
 	tween.tween_property(self, "scale:x", 0.0, half_time).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
@@ -74,7 +78,7 @@ func play_flip() -> void:
 	tween.tween_callback(refresh_display)
 	tween.tween_property(self, "scale:x", _base_scale.x, half_time).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 	tween.parallel().tween_property(self, "modulate", Color.WHITE, half_time).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-	await tween.finished
+	return tween
 
 
 func refresh_display() -> void:
