@@ -4,6 +4,8 @@ extends Node2D
 
 
 const SELECTED_SCALE = 1.15
+const FLIP_TIME_SEC = 0.3
+const FLIP_SHADE = Color(0.6, 0.6, 0.6)
 const PIECE_DATA = {
 	PieceState.Type.KING: {
 		"default": "玉",
@@ -62,6 +64,17 @@ func set_held(held: bool, follows: bool) -> void:
 	follows_mouse = held and follows
 	z_index = 10 if held else 0
 	scale = _base_scale * SELECTED_SCALE if held and not follows else _base_scale
+
+
+func play_flip() -> void:
+	var half_time := FLIP_TIME_SEC / 2.0
+	var tween := create_tween()
+	tween.tween_property(self, "scale:x", 0.0, half_time).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+	tween.parallel().tween_property(self, "modulate", FLIP_SHADE, half_time).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+	tween.tween_callback(refresh_display)
+	tween.tween_property(self, "scale:x", _base_scale.x, half_time).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	tween.parallel().tween_property(self, "modulate", Color.WHITE, half_time).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	await tween.finished
 
 
 func refresh_display() -> void:

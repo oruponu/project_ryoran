@@ -26,6 +26,7 @@ func _initialize() -> void:
 	_check_carried_piece_lands_at_once(main)
 	await _check_drop_animation(main)
 	await _check_capture_after_landing(main)
+	await _check_promotion_flip(main)
 	await _check_input_blocked_while_moving(main)
 
 	main.queue_free()
@@ -460,3 +461,24 @@ func _check_carried_piece_lands_at_once(main: Node2D) -> void:
 	main.game_state.move_piece(state, 0, 5)
 	board_view.move_piece(state)
 	_expect("駒を動かす: マウスで移動先のマスの上まで運んだ駒はすぐ中央に置く", piece.position == _cell_position(0, 5) and piece.z_index == 0)
+
+
+func _check_promotion_flip(main: Node2D) -> void:
+	var board_view = main.board_view
+	var state: PieceState = main.game_state.get_piece(2, 2)
+	var piece: Piece = board_view._node_for(state)
+	var base_scale := piece.scale
+
+	main.game_state.set_promoted(state, true)
+	board_view.flip_piece(state)
+	_expect("駒が成る: 裏返る途中までは成る前の文字のまま", piece.label.text == "歩")
+
+	await _wait_for_animation()
+	_expect("駒が成る: 裏返ると成った駒の文字になる", piece.label.text == "と")
+	_expect("駒が成る: 裏返ったら元の大きさに戻る", piece.scale.is_equal_approx(base_scale))
+	_expect("駒が成る: 裏返ったら元の明るさに戻る", piece.modulate == Color.WHITE)
+
+	var pawn_state: PieceState = main.game_state.get_piece(8, 6)
+	var pawn_piece: Piece = board_view._node_for(pawn_state)
+	var record: MoveRecord = await main.move_executor.execute(pawn_state, 8, 5, PromotionMode.Type.FORCE_PROMOTE)
+	_expect("駒が成る: 成る手は裏返しが終わってから着手を終える", pawn_piece.label.text == "と" and pawn_piece.scale.is_equal_approx(base_scale) and record.is_promotion)

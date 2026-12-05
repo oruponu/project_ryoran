@@ -89,5 +89,5 @@ func _handle_promotion(state: PieceState, move_record: MoveRecord, mode: Promoti
 
 	if should_promote:
 		_game_state.set_promoted(state, true)
-		_board_view.refresh_display(state)
+		await _board_view.flip_piece(state)
 		move_record.is_promotion = true

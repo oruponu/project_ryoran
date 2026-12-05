@@ -160,6 +160,10 @@ func revive_piece(state: PieceState) -> void:
 		source_stand.update_layout(true)
 
 
+func flip_piece(state: PieceState) -> void:
+	await _node_for(state).play_flip()
+
+
 func refresh_display(state: PieceState) -> void:
 	var piece := _node_for(state)
 	piece.refresh_display()
