@@ -129,6 +129,12 @@ func drop_piece(state: PieceState) -> void:
 
 func _slide_to_cell(piece: Piece, state: PieceState) -> void:
 	var target := GameConfig.cell_to_position(state.current_col, state.current_row)
+	var offset := (piece.position - target).abs()
+	var half := GameConfig.GRID_SIZE / 2.0
+	if offset.x <= half and offset.y <= half:
+		piece.position = target
+		return
+
 	piece.z_index = MOVING_Z_INDEX
 	var tween := piece.create_tween()
 	tween.tween_property(piece, "position", target, GameConfig.PIECE_MOVE_TIME_SEC).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)

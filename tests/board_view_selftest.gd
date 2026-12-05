@@ -23,6 +23,7 @@ func _initialize() -> void:
 	await _check_flip_during_tween(main)
 	await _check_rebuild(main)
 	await _check_move_animation(main)
+	_check_carried_piece_lands_at_once(main)
 	await _check_drop_animation(main)
 	await _check_capture_after_landing(main)
 	await _check_input_blocked_while_moving(main)
@@ -447,3 +448,15 @@ func _check_input_blocked_while_moving(main: Node2D) -> void:
 	await _wait_for_animation()
 	_expect("着手: 駒が着いたあと AI が指す", main.game_state.move_count == 2)
 	_expect("着手: AI の駒が動き終えたら新規対局を押せる", not main.new_game_button.disabled)
+
+
+func _check_carried_piece_lands_at_once(main: Node2D) -> void:
+	var board_view = main.board_view
+	var state: PieceState = main.game_state.get_piece(0, 6)
+	var piece: Piece = board_view._node_for(state)
+
+	board_view.hold(state)
+	piece.position = _cell_position(0, 5) + Vector2(30, -30)
+	main.game_state.move_piece(state, 0, 5)
+	board_view.move_piece(state)
+	_expect("駒を動かす: マウスで移動先のマスの上まで運んだ駒はすぐ中央に置く", piece.position == _cell_position(0, 5) and piece.z_index == 0)
