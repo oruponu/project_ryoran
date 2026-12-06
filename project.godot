@@ -32,3 +32,4 @@ theme/custom_font="uid://2uhltynhyabh"
 [rendering]
 
 renderer/rendering_method="mobile"
+environment/defaults/default_clear_color=Color(0.7019608, 0.70980394, 0.5411765, 1)

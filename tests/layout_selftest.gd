@@ -198,6 +198,10 @@ func _check_background(main: Node2D) -> void:
 	_expect("背景: 光の半径は見える範囲の各辺の √2/2", is_equal_approx((light.fill_to - light.fill_from).x, sqrt(0.5)) and is_zero_approx((light.fill_to - light.fill_from).y))
 	_expect("横: 背景が 1600×900 を覆う", background._tatami.position == Vector2.ZERO and background._tatami.size == Vector2(1600, 900) and background._light.size == Vector2(1600, 900))
 	_expect("横: 光の中心は盤の中心", _light_center(main).is_equal_approx(_board_center(main)))
+	var clear_color: Color = ProjectSettings.get_setting("rendering/environment/defaults/default_clear_color")
+	var tatami := Color("b3b58a")
+	var tolerance := 1.5 / 255.0
+	_expect("背景: ウィンドウの背景色は畳と同じ", absf(clear_color.r - tatami.r) <= tolerance and absf(clear_color.g - tatami.g) <= tolerance and absf(clear_color.b - tatami.b) <= tolerance and clear_color.a == 1.0)
 
 
 func _check_deferred_update(main: Node2D) -> void:
