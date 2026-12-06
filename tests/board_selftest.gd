@@ -23,6 +23,7 @@ func _initialize() -> void:
 	_check_guides(main)
 	_check_check_highlight(main)
 	await _check_check_highlight_in_one_frame()
+	await _check_check_seal()
 
 	main.queue_free()
 	for i in 10:
@@ -221,6 +222,28 @@ func _check_check_highlight_in_one_frame() -> void:
 	await process_frame
 	await process_frame
 	_expect("王手のマス: 出したフレームのうちに消して出し直すと新しいマスに線を置く", board._check_lines != null and board._check_lines.position == Vector2(280, 560))
+	board.queue_free()
+
+
+func _check_check_seal() -> void:
+	var board := Board.new()
+	root.add_child(board)
+	_expect("王手の印: 色は朱の半透明", CheckSeal.COLOR == Color("b8322aeb"))
+	board.play_check_seal()
+	var seal: CheckSeal = board._check_seal
+	_expect("王手の印: 大きさは 170px で -6° 傾ける", CheckSeal.SIZE == 170.0 and is_equal_approx(seal.rotation, deg_to_rad(-6.0)))
+	_expect("王手の印: 盤の中央に置く", seal.position == Vector2(315, 315))
+	_expect("王手の印: 選択枠より手前に描く", seal.z_index == 20)
+	_expect("王手の印: 1.25 倍の大きさから現れる", seal.visible and seal.scale == Vector2.ONE * CheckSeal.START_SCALE)
+	await create_timer(0.8).timeout
+	board.play_check_seal()
+	await create_timer(0.8).timeout
+	_expect("王手の印: 出ている間にもう一度出すと最初から現れ直す", board.is_check_seal_playing() and seal.visible)
+	await create_timer(0.9).timeout
+	_expect("王手の印: 約 1.45 秒で消える", not board.is_check_seal_playing() and not seal.visible)
+	board.play_check_seal()
+	board.cancel_check_seal()
+	_expect("王手の印: 止めるとすぐに消える", not board.is_check_seal_playing() and not seal.visible)
 	board.queue_free()
 
 

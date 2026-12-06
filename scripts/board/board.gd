@@ -48,6 +48,7 @@ var _hint_arrows: Array[HintArrow] = []
 var _selection_rect: Node2D = null
 var _check_fill: ColorRect = null
 var _check_lines: Node2D = null
+var _check_seal: CheckSeal = null
 
 
 func _ready() -> void:
@@ -273,6 +274,24 @@ func clear_check_highlight() -> void:
 	if _check_lines != null:
 		_check_lines.queue_free()
 		_check_lines = null
+
+
+func play_check_seal() -> void:
+	if _check_seal == null:
+		_check_seal = CheckSeal.new()
+		_check_seal.position = Vector2(GameConfig.BOARD_COLS, GameConfig.BOARD_ROWS) * GameConfig.GRID_SIZE / 2.0
+		_check_seal.z_index = 20
+		add_child(_check_seal)
+	_check_seal.play()
+
+
+func cancel_check_seal() -> void:
+	if _check_seal != null:
+		_check_seal.cancel()
+
+
+func is_check_seal_playing() -> bool:
+	return _check_seal != null and _check_seal.is_playing()
 
 
 func show_hint_arrows(entries: Array[Dictionary]) -> void:
