@@ -6,6 +6,12 @@ extends Node2D
 const SELECTED_SCALE = 1.15
 const FLIP_TIME_SEC = 0.3
 const FLIP_SHADE = Color(0.6, 0.6, 0.6)
+const SHADOW_TEXTURE: Texture2D = preload("res://assets/images/piece_shadow.png")
+const SHADOW_SCALE = Vector2(0.5, 0.5)
+const SHADOW_OFFSET = Vector2(2, 4)
+const HELD_SHADOW_OFFSET = Vector2(3, 7)
+const SHADOW_COLOR = Color("2a180866")
+const HELD_SHADOW_COLOR = Color("2a180880")
 const PIECE_DATA = {
 	PieceState.Type.KING: {
 		"default": "玉",
@@ -48,10 +54,17 @@ var state: PieceState = null
 var is_held: bool = false
 var follows_mouse: bool = false
 var _base_scale := Vector2.ONE
+var _shadow: Sprite2D = null
 
 
 func _ready() -> void:
 	_base_scale = scale
+	_shadow = Sprite2D.new()
+	_shadow.texture = SHADOW_TEXTURE
+	_shadow.scale = SHADOW_SCALE
+	add_child(_shadow)
+	move_child(_shadow, 0)
+	_update_shadow()
 
 
 func _process(_delta: float) -> void:
@@ -64,6 +77,7 @@ func set_held(held: bool, follows: bool) -> void:
 	follows_mouse = held and follows
 	z_index = 10 if held else 0
 	scale = _base_scale * SELECTED_SCALE if held and not follows else _base_scale
+	_update_shadow()
 
 
 func play_flip() -> void:
@@ -100,3 +114,15 @@ func refresh_display() -> void:
 		label.modulate = Color.BLACK
 
 	rotation_degrees = 180 if state.is_gote else 0
+	_update_shadow()
+
+
+func _update_shadow() -> void:
+	if _shadow == null:
+		return
+
+	var lifted := is_held and not follows_mouse
+	var offset := HELD_SHADOW_OFFSET if lifted else SHADOW_OFFSET
+	var current_scale := _base_scale * (SELECTED_SCALE if lifted else 1.0)
+	_shadow.position = offset.rotated(-rotation) / current_scale
+	_shadow.modulate = HELD_SHADOW_COLOR if lifted else SHADOW_COLOR

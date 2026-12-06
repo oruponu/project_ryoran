@@ -10,6 +10,18 @@ func _initialize() -> void:
 	_check_texture_files()
 	_check_surfaces()
 
+	root.get_node("GameConfig").save_path = ""
+	var scene: PackedScene = load("res://scenes/main/main.tscn")
+	var main: Node2D = scene.instantiate()
+	root.add_child(main)
+	await process_frame
+
+	await _check_piece_shadow(main)
+
+	main.queue_free()
+	for i in 10:
+		await process_frame
+
 	print("== board_selftest: %s ==" % ("FAIL (%d)" % _failures if _failures > 0 else "ALL PASS"))
 	quit(1 if _failures > 0 else 0)
 
@@ -92,3 +104,23 @@ func _check_surfaces() -> void:
 	stand.set_horizontal(false)
 	_expect("駒台: 縦並びに戻すと天面を縦の駒台の木目に戻す", stand.surface_texture() == PieceStand.SURFACE_TEXTURE)
 	stand.queue_free()
+
+
+func _shadow_offset(piece: Piece) -> Vector2:
+	return piece.to_global(piece._shadow.position) - piece.global_position
+
+
+func _check_piece_shadow(main: Node2D) -> void:
+	var sente: Piece = main.board_view._node_for(main.game_state.get_piece(2, 6))
+	var gote: Piece = main.board_view._node_for(main.game_state.get_piece(4, 2))
+	_expect("駒の影: 駒の画像より下に描く", sente._shadow.get_index() == 0)
+	_expect("駒の影: 先手の駒の影は画面の右下 (2, 4) にずらす", _shadow_offset(sente).is_equal_approx(Vector2(2, 4)))
+	_expect("駒の影: 後手の駒の影も画面の右下 (2, 4) にずらす", _shadow_offset(gote).is_equal_approx(Vector2(2, 4)))
+	_expect("駒の影: 白の画像に半透明の焦げ茶を掛ける", sente._shadow.modulate == Color("2a180866"))
+	sente.set_held(true, false)
+	_expect("駒の影: その場で持った駒の影は (3, 7) にずらして濃くする", _shadow_offset(sente).is_equal_approx(Vector2(3, 7)) and sente._shadow.modulate == Color("2a180880"))
+	sente.set_held(false, false)
+	_expect("駒の影: 離すと元のずらしと濃さに戻る", _shadow_offset(sente).is_equal_approx(Vector2(2, 4)) and sente._shadow.modulate == Color("2a180866"))
+	main.game_state.set_promoted(gote.state, true)
+	await gote.play_flip()
+	_expect("駒の影: 成って裏返ったあとも画面の右下 (2, 4) にずらす", _shadow_offset(gote).is_equal_approx(Vector2(2, 4)))
