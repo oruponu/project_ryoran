@@ -8,7 +8,7 @@ import torch
 from torch.utils.data import IterableDataset, get_worker_info
 
 from features import active_features
-from model import pad_features
+from model import flatten_features
 from psv import read_records
 
 
@@ -56,8 +56,8 @@ class PsvDataset(IterableDataset):
 def collate(items):
     stm, nstm, score, result = zip(*items)
     return (
-        pad_features(stm),
-        pad_features(nstm),
+        *flatten_features(stm),
+        *flatten_features(nstm),
         torch.tensor(score, dtype=torch.float32),
         torch.tensor(result, dtype=torch.float32),
     )

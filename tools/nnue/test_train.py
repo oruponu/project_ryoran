@@ -23,7 +23,8 @@ if HAS_TORCH:
     import export
     import train
     from dataset import PsvDataset
-    from model import OUTPUT_SCALE, NnueModel, encode_boards
+    from features import FEATURE_COUNT, active_features
+    from model import OUTPUT_SCALE, NnueModel, encode_boards, load_checkpoint
 
 HERE = Path(__file__).parent
 OVERFIT_SEEDS = (0, 1, 2)
@@ -110,9 +111,8 @@ class TrainTest(unittest.TestCase):
         path = Path(self._tmp.name) / "net.bin"
         write_net(path, net)
         net = read_net(path)
-        stm, nstm = encode_boards(self.boards)
         with torch.no_grad():
-            expected = model(stm, nstm).numpy() * OUTPUT_SCALE
+            expected = model(*encode_boards(self.boards)).numpy() * OUTPUT_SCALE
         return np.array([evaluate(net, b) - e for b, e in zip(self.boards, expected)]), stats
 
     def test_quantized_net_tracks_float_model(self):
@@ -190,12 +190,47 @@ class TrainTest(unittest.TestCase):
         gote = [b.turn == cshogi.WHITE for b in boards]
         self.assertTrue(any(gote) and any(s != 0 for s, g in zip(scores, gote) if g))
         loader = train.make_loader(PsvDataset([path], shuffle=False), 40, 0)
-        stm, nstm, score, result = next(iter(loader))
-        exp_stm, exp_nstm = encode_boards(boards)
-        self.assertTrue(torch.equal(stm, exp_stm))
-        self.assertTrue(torch.equal(nstm, exp_nstm))
+        *features, score, result = next(iter(loader))
+        expected = encode_boards(boards)
+        self.assertEqual(len(features), len(expected))
+        for actual, wanted in zip(features, expected):
+            self.assertTrue(torch.equal(actual, wanted))
         self.assertEqual(score.tolist(), [float(s) for s in scores])
         self.assertEqual(result.tolist(), [float(r) for r in results])
+
+    def test_feature_transformer_has_no_padding_row(self):
+        model = NnueModel()
+        self.assertEqual(tuple(model.ft.weight.shape), (FEATURE_COUNT, 256))
+        self.assertIsNone(model.ft.padding_idx)
+
+    def test_forward_sums_active_feature_rows(self):
+        torch.manual_seed(5)
+        model = NnueModel()
+        with torch.no_grad():
+            model.ft_bias.normal_(0.3, 0.1)
+        boards = self.boards[:8]
+        with torch.no_grad():
+            actual = model(*encode_boards(boards))
+            for board, value in zip(boards, actual):
+                halves = []
+                for perspective in (board.turn, 1 - board.turn):
+                    rows = model.ft.weight[active_features(board, perspective)]
+                    halves.append(torch.clamp(rows.sum(0) + model.ft_bias, 0.0, 1.0))
+                y1 = torch.clamp(model.l1(torch.cat(halves)), 0.0, 1.0)
+                y2 = torch.clamp(model.l2(y1), 0.0, 1.0)
+                self.assertAlmostEqual(value.item(), model.out(y2).item(), places=5)
+
+    def test_checkpoint_with_padding_row_loads(self):
+        torch.manual_seed(6)
+        model = NnueModel()
+        state = model.state_dict()
+        state["ft.weight"] = torch.cat([state["ft.weight"], torch.zeros(1, 256)])
+        path = Path(self._tmp.name) / "padded.pt"
+        torch.save(state, path)
+        loaded = load_checkpoint(path)
+        features = encode_boards(self.boards[:8])
+        with torch.no_grad():
+            self.assertTrue(torch.equal(loaded(*features), model(*features)))
 
     def test_empty_data_is_an_error(self):
         empty = Path(self._tmp.name) / "empty.psv"

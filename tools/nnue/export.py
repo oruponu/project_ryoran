@@ -5,7 +5,6 @@ import argparse
 import cshogi
 import numpy as np
 
-from features import FEATURE_COUNT
 from netfile import ACC_LIMIT, BIAS_LIMIT, MAX_ACTIVE_FEATURES, Net, check_bounds, random_net, write_net
 from psv import read_records
 from reference import evaluate
@@ -57,8 +56,8 @@ def _float_cp(model, boards):
     out = []
     with torch.no_grad():
         for start in range(0, len(boards), 4096):
-            stm, nstm = encode_boards(boards[start : start + 4096])
-            out.append(model(stm.to(device), nstm.to(device)).cpu().numpy().astype(np.float64) * OUTPUT_SCALE)
+            features = [t.to(device) for t in encode_boards(boards[start : start + 4096])]
+            out.append(model(*features).cpu().numpy().astype(np.float64) * OUTPUT_SCALE)
     return np.concatenate(out)
 
 
@@ -82,7 +81,7 @@ def quantize(model, stats=None, calibration_boards=None) -> Net:
     for name, param in model.named_parameters():
         if not bool(param.isfinite().all()):
             raise ValueError(f"non-finite value in {name}")
-    ft_w = _numpy(model.ft.weight)[:FEATURE_COUNT] * 127
+    ft_w = _numpy(model.ft.weight) * 127
     ft_bias = _clamped(round_away(_numpy(model.ft_bias) * 127), -FT_BIAS_LIMIT, FT_BIAS_LIMIT, stats, "ft_bias_clamped")
     ft_bias = ft_bias.astype(np.int16)
     ft_weight = _clamped(round_away(ft_w), -32768, 32767, stats, "ft_weight_clamped").astype(np.int16)
@@ -139,12 +138,9 @@ def main():
         return
     if not args.source:
         parser.error("checkpoint required")
-    import torch
+    from model import load_checkpoint
 
-    from model import NnueModel
-
-    model = NnueModel()
-    model.load_state_dict(torch.load(args.source, map_location="cpu", weights_only=True))
+    model = load_checkpoint(args.source)
     boards = load_boards(args.calibrate, args.calibrate_count) if args.calibrate else None
     stats = {}
     write_net(args.out, quantize(model, stats, boards))

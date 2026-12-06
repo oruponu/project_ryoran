@@ -12,8 +12,8 @@ from model import OUTPUT_SCALE, NnueModel
 
 
 def compute_loss(model, batch, result_weight=0.0):
-    stm, nstm, score, result = batch
-    pred = torch.sigmoid(model(stm, nstm))
+    *features, score, result = batch
+    pred = torch.sigmoid(model(*features))
     target = torch.sigmoid(score / OUTPUT_SCALE)
     if result_weight:
         target = (1.0 - result_weight) * target + result_weight * (result + 1.0) / 2.0
@@ -30,7 +30,7 @@ def validate(model, loader, device, result_weight):
     total, count = 0.0, 0
     for batch in loader:
         batch = [t.to(device) for t in batch]
-        n = len(batch[2])
+        n = len(batch[-1])
         total += compute_loss(model, batch, result_weight).item() * n
         count += n
     return total / max(1, count)
@@ -76,8 +76,8 @@ def main():
             optimizer.zero_grad()
             loss.backward()
             optimizer.step()
-            total += loss.item() * len(batch[2])
-            count += len(batch[2])
+            total += loss.item() * len(batch[-1])
+            count += len(batch[-1])
         scheduler.step()
         val_loss = validate(model, val_loader, args.device, args.result_weight)
         torch.save(model.state_dict(), out / f"epoch-{epoch:03d}.pt")
