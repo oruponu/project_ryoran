@@ -149,6 +149,11 @@ func _check_arrow_lifecycle() -> void:
 
 	board.queue_free()
 
+	var arrow := HintArrow.new()
+	arrow.setup(Vector2(35, 35), Vector2(35, 315), 4)
+	_expect("矢印: 4 位以下は 3 位と同じ太さと濃さで描く", arrow.rank == 3)
+	arrow.free()
+
 	var points := HintArrow.body_points(Vector2(35, 35), Vector2(35, 315), 12.0)
 	var ys := Array(points).map(func(p: Vector2) -> float: return p.y)
 	var xs := Array(points).map(func(p: Vector2) -> float: return p.x)

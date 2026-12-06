@@ -22,7 +22,7 @@ var _to := Vector2.ZERO
 func setup(from: Vector2, to: Vector2, arrow_rank: int) -> void:
 	_from = from
 	_to = to
-	rank = arrow_rank
+	rank = clampi(arrow_rank, 1, WIDTHS.size())
 	queue_redraw()
 
 
