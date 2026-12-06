@@ -154,6 +154,16 @@ static func _add_buttons(theme: Theme) -> void:
 		"hover_bottom": Color("c23c33"),
 	})
 
+	theme.set_type_variation(&"DialogButton", &"Button")
+	_set_button_styles(theme, &"DialogButton", {
+		"top": Color("5e544b"),
+		"bottom": Color("463e37"),
+		"edge": SUMI_EDGE,
+		"highlight": Color("fbf8f033"),
+		"hover_top": Color("6a5f55"),
+		"hover_bottom": Color("524840"),
+	})
+
 
 static func _frame_box(face: Color) -> StyleBoxTexture:
 	var box := StyleBoxTexture.new()
