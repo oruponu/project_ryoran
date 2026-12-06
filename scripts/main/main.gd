@@ -516,11 +516,11 @@ func _hint_from_position(move: Dictionary) -> Variant:
 	if not move.is_drop:
 		return GameConfig.cell_to_position(move.from_col, move.from_row)
 
-	var state := game_state.find_hand_piece(game_state.is_gote_turn(), move.piece_type)
-	if state == null:
+	var is_gote := game_state.is_gote_turn()
+	if not game_state.has_hand_piece(is_gote, move.piece_type):
 		return null
 
-	return board_view.position_of(state)
+	return board_view.position_of(game_state.find_hand_piece(is_gote, move.piece_type))
 
 
 func _update_turn_display() -> void:

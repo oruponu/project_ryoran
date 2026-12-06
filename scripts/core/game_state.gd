@@ -136,6 +136,13 @@ func set_promoted(state: PieceState, promoted: bool) -> void:
 	state.is_promoted = promoted
 
 
+func has_hand_piece(is_gote: bool, piece_type: PieceState.Type) -> bool:
+	for state in _hand_of(is_gote):
+		if state.piece_type == piece_type:
+			return true
+	return false
+
+
 func find_hand_piece(is_gote: bool, piece_type: PieceState.Type) -> PieceState:
 	for state in _hand_of(is_gote):
 		if state.piece_type == piece_type:

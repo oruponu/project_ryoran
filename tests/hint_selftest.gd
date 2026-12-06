@@ -257,6 +257,8 @@ func _check_arrows_follow_analysis() -> void:
 	worker.analysis_updated.emit([_move(0.60)])
 	_expect("矢印の追従: ヒントを消した後は描き直さない", main.board._hint_arrows.is_empty())
 
+	_expect("持ち駒の有無: 持っていない駒は false", not main.game_state.has_hand_piece(false, PieceState.Type.PAWN))
+
 	main.queue_free()
 	await process_frame
 
