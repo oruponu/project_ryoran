@@ -6,6 +6,7 @@ extends CanvasLayer
 signal decided(result: bool)
 
 
+@onready var overlay: ColorRect = $Overlay
 @onready var message_label: Label = $Overlay/PanelContainer/VBoxContainer/MessageLabel
 @onready var yes_button: Button = $Overlay/PanelContainer/VBoxContainer/HBoxContainer/YesButton
 @onready var no_button: Button = $Overlay/PanelContainer/VBoxContainer/HBoxContainer/NoButton

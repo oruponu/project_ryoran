@@ -203,6 +203,7 @@ func _check_restore_while_mated() -> void:
 	_write_save({"version": 1, "moves": moves, "ending": {}})
 	var main := await _start_main()
 	_expect("再開: 詰まされた局面なら投了するかを聞き直す", main.common_dialog.visible and main.common_dialog.message_label.text.contains("詰まされました"))
+	_expect("再開: ダイアログにテーマを割り当てる", main.common_dialog.overlay.theme != null)
 
 	main.common_dialog._on_no_pressed()
 	await process_frame

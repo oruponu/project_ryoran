@@ -82,10 +82,17 @@ func _ready() -> void:
 		common_dialog
 	)
 	layout.layout_changed.connect(_on_layout_changed)
+	_apply_theme()
 	get_tree().root.size_changed.connect(layout.update, CONNECT_DEFERRED)
 	layout.update()
 
 	_restore_game()
+
+
+func _apply_theme() -> void:
+	var theme := WaTheme.create()
+	button_container.theme = theme
+	common_dialog.overlay.theme = theme
 
 
 func _on_history_entries_changed() -> void:

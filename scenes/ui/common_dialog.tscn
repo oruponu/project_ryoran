@@ -1,34 +1,24 @@
-[gd_scene load_steps=4 format=3 uid="uid://bggfmoyu0ml3d"]
+[gd_scene format=3 uid="uid://bggfmoyu0ml3d"]
 
 [ext_resource type="Script" uid="uid://nobcwf5mupsa" path="res://scripts/ui/common_dialog.gd" id="1_2cqjm"]
-
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_4e2jo"]
-content_margin_left = 64.0
-content_margin_top = 64.0
-content_margin_right = 64.0
-content_margin_bottom = 64.0
-bg_color = Color(0, 0, 0, 0.5019608)
-corner_radius_top_left = 16
-corner_radius_top_right = 16
-corner_radius_bottom_right = 16
-corner_radius_bottom_left = 16
 
 [sub_resource type="LabelSettings" id="LabelSettings_rfqr3"]
 line_spacing = 16.0
 font_size = 28
+font_color = Color(0.9843137, 0.972549, 0.9411765, 1)
 
-[node name="CommonDialog" type="CanvasLayer"]
+[node name="CommonDialog" type="CanvasLayer" unique_id=1120352730]
 script = ExtResource("1_2cqjm")
 
-[node name="Overlay" type="ColorRect" parent="."]
+[node name="Overlay" type="ColorRect" parent="." unique_id=1250534554]
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-color = Color(0, 0, 0, 0.5019608)
+color = Color(0.16862746, 0.14901961, 0.13333334, 0.4)
 
-[node name="PanelContainer" type="PanelContainer" parent="Overlay"]
+[node name="PanelContainer" type="PanelContainer" parent="Overlay" unique_id=746197776]
 layout_mode = 1
 anchors_preset = 8
 anchor_left = 0.5
@@ -41,31 +31,31 @@ offset_right = 93.0
 offset_bottom = 64.5
 grow_horizontal = 2
 grow_vertical = 2
-theme_override_styles/panel = SubResource("StyleBoxFlat_4e2jo")
+theme_type_variation = &"DialogPanel"
 
-[node name="VBoxContainer" type="VBoxContainer" parent="Overlay/PanelContainer"]
+[node name="VBoxContainer" type="VBoxContainer" parent="Overlay/PanelContainer" unique_id=1126475460]
 layout_mode = 2
 theme_override_constants/separation = 64
 
-[node name="MessageLabel" type="Label" parent="Overlay/PanelContainer/VBoxContainer"]
+[node name="MessageLabel" type="Label" parent="Overlay/PanelContainer/VBoxContainer" unique_id=353873677]
 layout_mode = 2
 text = "メッセージ"
 label_settings = SubResource("LabelSettings_rfqr3")
 horizontal_alignment = 1
 vertical_alignment = 1
 
-[node name="HBoxContainer" type="HBoxContainer" parent="Overlay/PanelContainer/VBoxContainer"]
+[node name="HBoxContainer" type="HBoxContainer" parent="Overlay/PanelContainer/VBoxContainer" unique_id=1462187709]
 layout_mode = 2
 theme_override_constants/separation = 32
 alignment = 1
 
-[node name="NoButton" type="Button" parent="Overlay/PanelContainer/VBoxContainer/HBoxContainer"]
+[node name="NoButton" type="Button" parent="Overlay/PanelContainer/VBoxContainer/HBoxContainer" unique_id=247271726]
 custom_minimum_size = Vector2(200, 0)
 layout_mode = 2
 theme_override_font_sizes/font_size = 32
 text = "いいえ"
 
-[node name="YesButton" type="Button" parent="Overlay/PanelContainer/VBoxContainer/HBoxContainer"]
+[node name="YesButton" type="Button" parent="Overlay/PanelContainer/VBoxContainer/HBoxContainer" unique_id=2113118424]
 custom_minimum_size = Vector2(200, 0)
 layout_mode = 2
 theme_override_font_sizes/font_size = 32
