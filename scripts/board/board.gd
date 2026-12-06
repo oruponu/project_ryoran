@@ -22,6 +22,8 @@ const GROUND_SHADOW_SIZE = 20
 const GROUND_SHADOW_OFFSET = Vector2(0, 14)
 const GUIDE_DOT_COLOR = Color("2b262259")
 const GUIDE_DOT_RADIUS = 8.0
+const GUIDE_DOT_RIM_COLOR = Color(WaTheme.WASHI, 0.7)
+const GUIDE_DOT_RIM_WIDTH = 1.5
 const CAPTURE_CORNER_COLOR = Color("2b2622bf")
 const CAPTURE_CORNER_LENGTH = 13.0
 const CAPTURE_CORNER_WIDTH = 3.0
@@ -139,6 +141,7 @@ func _draw_guides() -> void:
 			_draw_capture_corners(center, half)
 		else:
 			_guide_layer.draw_circle(center, GUIDE_DOT_RADIUS, GUIDE_DOT_COLOR)
+			_guide_layer.draw_arc(center, GUIDE_DOT_RADIUS + GUIDE_DOT_RIM_WIDTH / 2.0, 0.0, TAU, 32, GUIDE_DOT_RIM_COLOR, GUIDE_DOT_RIM_WIDTH, true)
 
 
 func _draw_capture_corners(center: Vector2, half: Vector2) -> void:

@@ -182,6 +182,7 @@ func _check_guides(main: Node2D) -> void:
 	board.show_guides(destinations, captures)
 	_expect("ガイド: 移動先と取れるマスを出す", board._active_guides == destinations and board._capture_guides == captures)
 	_expect("ガイド: ヒントの矢印と選択枠の間に描く", board._guide_layer.z_index == 7)
+	_expect("ガイド: 丸を和紙色の細い縁で囲む", Board.GUIDE_DOT_RIM_COLOR == Color(WaTheme.WASHI, 0.7) and Board.GUIDE_DOT_RIM_WIDTH == 1.5)
 	board.clear_guides()
 	_expect("ガイド: 消すと移動先も取れるマスも空にする", board._active_guides.is_empty() and board._capture_guides.is_empty())
 
