@@ -17,6 +17,7 @@ func _initialize() -> void:
 
 	var layout_script: GDScript = load("res://scripts/main/main_layout.gd")
 	_check_static(layout_script)
+	_check_landscape(main)
 	_check_deferred_update(main)
 	var snapshot := _snapshot(main)
 	_check_cancel_on_change(main)
@@ -63,6 +64,7 @@ func _snapshot(main: Node2D) -> Dictionary:
 		"win_rate_bar": main.win_rate_bar.position,
 		"button_height": main.new_game_button.custom_minimum_size.y,
 		"dialog_button_height": main.common_dialog.yes_button.custom_minimum_size.y,
+		"buttons_vertical": main.button_container.vertical,
 	}
 
 
@@ -122,6 +124,7 @@ func _check_portrait_visibility(main: Node2D) -> void:
 	_expect("縦: 駒台を横並びにする", main.sente_piece_stand.is_horizontal and main.gote_piece_stand.is_horizontal)
 	_expect("縦: 棋譜ボタンを表示する", main.history_button.visible)
 	_expect("縦: 直前の指し手を表示する", main.last_move_label.visible)
+	_expect("縦: ボタンを横に並べる", not main.button_container.vertical)
 	_expect("縦: 棋譜は閉じている", not main.move_history_panel.visible and not main.history_backdrop.visible)
 
 
@@ -165,3 +168,12 @@ func _check_deferred_update(main: Node2D) -> void:
 		if connection.callable == Callable(main.layout, "update"):
 			flags = connection.flags
 	_expect("切り替え: 画面の大きさの変化を遅延呼び出しで受ける", flags != -1 and flags & CONNECT_DEFERRED != 0)
+
+
+func _check_landscape(main: Node2D) -> void:
+	var buttons := Rect2(main.button_container.position, main.button_container.size)
+	var gote_card := Rect2(main.gote_turn_card.position, main.gote_turn_card.size)
+	var sente_card := Rect2(main.sente_turn_card.position, main.sente_turn_card.size)
+	_expect("横: ボタンを縦に並べる", main.button_container.vertical)
+	_expect("横: ボタンの列の左上は (75, 330) で幅は 225px", buttons.position == Vector2(75, 330) and buttons.size.x == 225.0)
+	_expect("横: ボタンの列は 2 枚の札の間に収まる", buttons.position.y >= gote_card.end.y and buttons.end.y <= sente_card.position.y)

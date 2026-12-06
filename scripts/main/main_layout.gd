@@ -26,7 +26,7 @@ var _board: Board
 var _sente_stand: PieceStand
 var _gote_stand: PieceStand
 var _move_history_panel: MoveHistoryPanel
-var _button_container: HBoxContainer
+var _button_container: BoxContainer
 var _win_rate_bar: WinRateBar
 var _last_move_label: Label
 var _history_button: Button
@@ -43,7 +43,7 @@ func _init(
 	sente_stand: PieceStand,
 	gote_stand: PieceStand,
 	move_history_panel: MoveHistoryPanel,
-	button_container: HBoxContainer,
+	button_container: BoxContainer,
 	win_rate_bar: WinRateBar,
 	last_move_label: Label,
 	history_button: Button,
@@ -109,6 +109,7 @@ func apply(portrait: bool, visible_size: Vector2) -> void:
 
 	_set_button_height(PORTRAIT_BUTTON_HEIGHT if portrait else 0.0)
 	_history_button.visible = portrait
+	_button_container.vertical = not portrait
 	_last_move_label.visible = portrait
 	if changed:
 		_history_backdrop.visible = false
