@@ -123,9 +123,9 @@ vertical_alignment = 1
 
 [node name="WinRateBar" parent="." unique_id=556437155 instance=ExtResource("7_b1x3f")]
 offset_left = 462.5
-offset_top = 810.0
+offset_top = 806.0
 offset_right = 1137.5
-offset_bottom = 845.0
+offset_bottom = 854.0
 
 [node name="CommonDialog" parent="." unique_id=1564605611 instance=ExtResource("3_h2yge")]
 visible = false

@@ -8,6 +8,7 @@ func _initialize() -> void:
 	_check_theme_images()
 	_check_theme()
 	await _check_dialog()
+	await _check_win_rate_bar()
 
 	print("== ui_selftest: %s ==" % ("FAIL (%d)" % _failures if _failures > 0 else "ALL PASS"))
 	quit(1 if _failures > 0 else 0)
@@ -85,4 +86,20 @@ func _check_dialog() -> void:
 	dialog._on_no_pressed()
 
 	dialog.queue_free()
+	await process_frame
+
+
+func _check_win_rate_bar() -> void:
+	root.get_node("GameConfig").save_path = ""
+	var main: Node2D = load("res://scenes/main/main.tscn").instantiate()
+	root.add_child(main)
+	await process_frame
+
+	var bar: WinRateBar = main.win_rate_bar
+	_expect("勝率バー: 入力を受けない墨の面を下に敷く", bar.get_node_or_null("Frame") is Panel and bar.get_node("Frame").mouse_filter == Control.MOUSE_FILTER_IGNORE)
+	_expect("勝率バー: 大きさは 675×48", bar.size == Vector2(675, 48))
+	_expect("勝率バー: 数値の文字は和紙色", bar.sente_value_label.label_settings.font_color.is_equal_approx(WaTheme.WASHI) and bar.gote_value_label.label_settings.font_color.is_equal_approx(WaTheme.WASHI))
+	_expect("勝率バー: テーマを割り当てる", bar.theme != null)
+
+	main.queue_free()
 	await process_frame
