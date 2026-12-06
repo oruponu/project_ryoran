@@ -26,6 +26,10 @@ func setup(from: Vector2, to: Vector2, arrow_rank: int) -> void:
 	queue_redraw()
 
 
+static func has_room(from: Vector2, to: Vector2, width: float) -> bool:
+	return from.distance_to(to) > START_GAP + TIP_GAP + width * HEAD_LENGTH_RATIO
+
+
 static func body_points(from: Vector2, to: Vector2, width: float) -> PackedVector2Array:
 	var direction := (to - from).normalized()
 	var side := direction.orthogonal()
@@ -41,12 +45,17 @@ static func body_points(from: Vector2, to: Vector2, width: float) -> PackedVecto
 
 
 func _draw() -> void:
-	if _from == _to:
+	var width := WIDTHS[rank - 1]
+	if not has_room(_from, _to, width):
 		return
 
 	var alpha := ALPHAS[rank - 1]
-	var body := body_points(_from, _to, WIDTHS[rank - 1])
-	var rim := Geometry2D.offset_polygon(body, RIM_WIDTH / 2.0, Geometry2D.JOIN_ROUND)[0]
+	var body := body_points(_from, _to, width)
+	var rims := Geometry2D.offset_polygon(body, RIM_WIDTH / 2.0, Geometry2D.JOIN_ROUND)
+	if rims.is_empty():
+		return
+
+	var rim: PackedVector2Array = rims[0]
 	rim.append(rim[0])
 	draw_polyline(rim, Color(WaTheme.WASHI, RIM_ALPHA * alpha), RIM_WIDTH)
 	draw_colored_polygon(body, Color(COLOR, alpha))

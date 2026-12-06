@@ -155,6 +155,8 @@ func _check_arrow_lifecycle() -> void:
 	_expect("矢印の形: 7 点の多角形", points.size() == 7)
 	_expect("矢印の形: 移動元の中心から 20px 先で始まり移動先の中心まで 12px 残して終わる", is_equal_approx(ys.min(), 55.0) and is_equal_approx(ys.max(), 303.0))
 	_expect("矢印の形: 頭の幅は太さの 3.2 倍", is_equal_approx(xs.max() - xs.min(), 38.4))
+	_expect("矢印の形: 隣のマスへは描く", HintArrow.has_room(Vector2(35, 35), Vector2(35, 105), 12.0))
+	_expect("矢印の形: 両端の余白と頭が収まらないほど近いと描かない", not HintArrow.has_room(Vector2(35, 35), Vector2(35, 70), 12.0))
 
 
 func _check_promotion_decision() -> void:
