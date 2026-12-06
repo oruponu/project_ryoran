@@ -1,0 +1,64 @@
+extends SceneTree
+
+
+var _failures := 0
+
+
+func _initialize() -> void:
+	_check_theme_images()
+	_check_theme()
+
+	print("== ui_selftest: %s ==" % ("FAIL (%d)" % _failures if _failures > 0 else "ALL PASS"))
+	quit(1 if _failures > 0 else 0)
+
+
+func _expect(label: String, condition: bool) -> void:
+	if condition:
+		print("PASS: ", label)
+	else:
+		_failures += 1
+		print("FAIL: ", label)
+
+
+func _near(a: Color, b: Color) -> bool:
+	var tolerance := 1.5 / 255.0
+	return absf(a.r - b.r) <= tolerance and absf(a.g - b.g) <= tolerance and absf(a.b - b.b) <= tolerance and absf(a.a - b.a) <= tolerance
+
+
+func _check_theme_images() -> void:
+	var frame := WaTheme.frame_image(WaTheme.SUMI)
+	_expect("墨の面: 中央は墨", _near(frame.get_pixel(12, 12), WaTheme.SUMI))
+	_expect("墨の面: 外周から 7px 内側に和紙色の罫を描く", _near(frame.get_pixel(12, 7), WaTheme.SUMI.blend(Color(WaTheme.WASHI, 0.25))))
+	_expect("墨の面: 角は透明", frame.get_pixel(0, 0).a == 0.0)
+	var active := WaTheme.frame_image(WaTheme.SUMI_ACTIVE, WaTheme.SHU)
+	_expect("手番の札: 左端 7px が朱", _near(active.get_pixel(3, 12), WaTheme.SHU) and _near(active.get_pixel(6, 12), WaTheme.SHU))
+	_expect("手番の札: 中央は明るい墨", _near(active.get_pixel(12, 12), WaTheme.SUMI_ACTIVE))
+
+	var top := Color("403832")
+	var bottom := Color("2b2622")
+	var highlight := Color("fbf8f033")
+	var button := WaTheme.button_image(top, bottom, WaTheme.SUMI_EDGE, highlight, false)
+	_expect("木札: 面を上から下へのグラデーションで描く", _near(button.get_pixel(12, 20), top.lerp(bottom, 20.0 / 35.0)))
+	_expect("木札: 上端に光を描く", _near(button.get_pixel(12, 0), top.blend(highlight)))
+	_expect("木札: 下に 6px の厚みを描く", _near(button.get_pixel(12, 36), WaTheme.SUMI_EDGE) and _near(button.get_pixel(12, 41), WaTheme.SUMI_EDGE))
+	_expect("木札: 厚みの下に薄い影を描く", button.get_pixel(12, 43).a > 0.0 and button.get_pixel(12, 43).a < 0.41)
+	_expect("木札: 角は透明", button.get_pixel(0, 0).a == 0.0)
+	var pressed := WaTheme.button_image(top, bottom, WaTheme.SUMI_EDGE, highlight, true)
+	_expect("木札: 押下では上 6px を空ける", pressed.get_pixel(12, 2).a == 0.0)
+	_expect("木札: 押下では厚みと影を描かない", not _near(pressed.get_pixel(12, 38), WaTheme.SUMI_EDGE) and pressed.get_pixel(12, 44).a == 0.0)
+
+
+func _check_theme() -> void:
+	var theme := WaTheme.create()
+	_expect("テーマ: 朱の木札は Button の変種", theme.get_type_variation_base(&"DangerButton") == &"Button")
+	_expect("テーマ: 手番の札は PanelContainer の変種", theme.get_type_variation_base(&"TurnCardActive") == &"PanelContainer")
+	_expect("テーマ: 書体は設定しない", not theme.has_default_font())
+	var normal: StyleBoxTexture = theme.get_stylebox(&"normal", &"Button")
+	var disabled: StyleBoxTexture = theme.get_stylebox(&"disabled", &"Button")
+	var pressed_box: StyleBoxTexture = theme.get_stylebox(&"pressed", &"Button")
+	_expect("木札: 無効でも余白と画像の大きさは変えない", disabled.get_minimum_size() == normal.get_minimum_size() and disabled.texture.get_size() == normal.texture.get_size())
+	_expect("木札: 押下で文字を 6px 下げる", pressed_box.content_margin_top == normal.content_margin_top + 6.0 and pressed_box.content_margin_bottom == normal.content_margin_bottom - 6.0)
+	_expect("木札: 無効の文字は暗い和紙色", theme.get_color(&"font_disabled_color", &"Button").is_equal_approx(WaTheme.DISABLED_TEXT))
+	_expect("テーマ: 文字は和紙色", theme.get_color(&"font_color", &"Label").is_equal_approx(WaTheme.WASHI))
+	var focus: StyleBoxFlat = theme.get_stylebox(&"focus", &"Button")
+	_expect("木札: フォーカスは和紙色の枠で示して余白を変えない", not focus.draw_center and focus.border_width_top == 2 and focus.get_minimum_size() == Vector2.ZERO)
