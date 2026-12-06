@@ -29,6 +29,7 @@ run_godot_test() {
 
 run_scons || { echo "FAILED: DLL build (make sure the Godot editor is not holding the DLL)" >&2; exit 1; }
 run_scons tests || { echo "FAILED: C++ unit tests" >&2; exit 1; }
+"$GODOT" --headless --path "$ROOT" --import > /dev/null 2>&1 || { echo "FAILED: import (class cache refresh)" >&2; exit 1; }
 run_godot_test sfen_selftest || exit 1
 run_godot_test hint_selftest || exit 1
 run_godot_test engine_worker_selftest || exit 1
