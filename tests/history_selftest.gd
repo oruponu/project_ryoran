@@ -12,6 +12,7 @@ func _initialize() -> void:
 	await process_frame
 
 	_check_last_entry(main)
+	_check_rows(main)
 	await _check_scroll(main)
 
 	main.queue_free()
@@ -56,6 +57,17 @@ func _check_last_entry(main: Node2D) -> void:
 	_expect("ラベル: clear の直後は空", label.text == "")
 
 	panel.add_game_start(0)
+
+
+func _check_rows(main: Node2D) -> void:
+	var panel: MoveHistoryPanel = main.move_history_panel
+	panel.add_move(1, _make_record(main), null)
+	panel.add_move(2, _make_record(main), null)
+	var rows := panel.history_list.get_children()
+	_expect("棋譜: 手数を補助の文字で表示する", rows[-1].find_children("*", "Label", true, false)[0].theme_type_variation == &"SubLabel")
+	_expect("棋譜: テーマを割り当てる", panel.theme != null)
+	panel.remove_last_move()
+	panel.remove_last_move()
 
 
 func _check_scroll(main: Node2D) -> void:

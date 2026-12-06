@@ -43,7 +43,7 @@ offset_bottom = 787.5
 visible = false
 offset_right = 40.0
 offset_bottom = 40.0
-color = Color(0, 0, 0, 0.5019608)
+color = Color(0.16862746, 0.14901961, 0.13333334, 0.4)
 
 [node name="HBoxContainer" type="HBoxContainer" parent="." unique_id=1114594735]
 offset_left = 32.0

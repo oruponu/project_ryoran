@@ -68,6 +68,7 @@ func scroll_to_latest() -> void:
 
 func _append_entry_row(move_count: int, move_text: String, summary: String) -> void:
 	var move_count_label := Label.new()
+	move_count_label.theme_type_variation = &"SubLabel"
 	move_count_label.text = str(move_count)
 	move_count_label.add_theme_font_size_override("font_size", FONT_SIZE)
 	move_count_label.custom_minimum_size = Vector2(MOVE_COUNT_WIDTH, 0)

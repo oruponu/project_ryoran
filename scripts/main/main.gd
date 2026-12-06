@@ -93,6 +93,7 @@ func _apply_theme() -> void:
 	var theme := WaTheme.create()
 	button_container.theme = theme
 	common_dialog.overlay.theme = theme
+	move_history_panel.theme = theme
 
 
 func _on_history_entries_changed() -> void:
