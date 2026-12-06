@@ -32,6 +32,10 @@ const LAST_MOVE_COLOR = Color("b8322a4d")
 const LAST_MOVE_FADE_SEC = 0.2
 const SELECTION_WIDTH = 4.0
 const SELECTION_RIM_WIDTH = 2.0
+const CHECK_FILL_COLOR = Color("b8322a40")
+const CHECK_LINE_LENGTH = 44.0
+const CHECK_LINE_WIDTH = 4.0
+const CHECK_LINE_INSET = 8.0
 const MARGIN = 22.5
 
 
@@ -42,6 +46,8 @@ var _last_move_rect: ColorRect = null
 var _last_move_tween: Tween = null
 var _hint_arrows: Array[HintArrow] = []
 var _selection_rect: Node2D = null
+var _check_fill: ColorRect = null
+var _check_lines: Node2D = null
 
 
 func _ready() -> void:
@@ -112,6 +118,7 @@ func clear_overlays() -> void:
 	clear_selection()
 	clear_last_move_highlight()
 	clear_hint_arrows()
+	clear_check_highlight()
 
 
 func show_guides(destinations: Array[Vector2i], captures: Array[Vector2i]) -> void:
@@ -162,7 +169,7 @@ func _draw_capture_corners(center: Vector2, half: Vector2) -> void:
 func show_selection(coord: Vector2i) -> void:
 	if _selection_rect == null:
 		_selection_rect = Node2D.new()
-		_selection_rect.z_index = 11
+		_selection_rect.z_index = 12
 		_selection_rect.draw.connect(_draw_selection)
 		add_child(_selection_rect)
 
@@ -222,6 +229,50 @@ func clear_last_move_highlight() -> void:
 	if _last_move_rect != null:
 		_last_move_rect.queue_free()
 		_last_move_rect = null
+
+
+func show_check_highlight(col: int, row: int) -> void:
+	if _check_fill == null:
+		_check_fill = ColorRect.new()
+		_check_fill.size = Vector2(GameConfig.GRID_SIZE, GameConfig.GRID_SIZE)
+		_check_fill.color = CHECK_FILL_COLOR
+		_check_fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(_check_fill)
+		move_child(_check_fill, 0)
+		if _last_move_rect != null:
+			move_child(_last_move_rect, 0)
+
+		_check_lines = Node2D.new()
+		_check_lines.z_index = 11
+		_check_lines.draw.connect(_draw_check_lines.bind(_check_lines))
+		add_child(_check_lines)
+
+	var cell_position := Vector2(col * GameConfig.GRID_SIZE, row * GameConfig.GRID_SIZE)
+	_check_fill.position = cell_position
+	_check_lines.position = cell_position
+
+
+func _draw_check_lines(layer: Node2D) -> void:
+	for rect in check_line_rects(Rect2(0, 0, GameConfig.GRID_SIZE, GameConfig.GRID_SIZE)):
+		layer.draw_rect(rect, WaTheme.SHU)
+
+
+static func check_line_rects(cell: Rect2) -> Array[Rect2]:
+	var left := cell.position.x + (cell.size.x - CHECK_LINE_LENGTH) / 2.0
+	var rects: Array[Rect2] = [
+		Rect2(left, cell.position.y + CHECK_LINE_INSET, CHECK_LINE_LENGTH, CHECK_LINE_WIDTH),
+		Rect2(left, cell.end.y - CHECK_LINE_INSET - CHECK_LINE_WIDTH, CHECK_LINE_LENGTH, CHECK_LINE_WIDTH),
+	]
+	return rects
+
+
+func clear_check_highlight() -> void:
+	if _check_fill != null:
+		_check_fill.queue_free()
+		_check_fill = null
+	if _check_lines != null:
+		_check_lines.queue_free()
+		_check_lines = null
 
 
 func show_hint_arrows(entries: Array[Dictionary]) -> void:

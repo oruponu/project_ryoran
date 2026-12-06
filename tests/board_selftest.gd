@@ -21,6 +21,8 @@ func _initialize() -> void:
 	await _check_promoted_text(main)
 	await _check_last_move(main)
 	_check_guides(main)
+	_check_check_highlight(main)
+	await _check_check_highlight_in_one_frame()
 
 	main.queue_free()
 	for i in 10:
@@ -168,8 +170,58 @@ func _check_last_move(main: Node2D) -> void:
 	board.update_last_move_highlight(2, 5)
 	_expect("最終手のハイライト: 盤を作り直したあとも駒より下に描く", board._last_move_rect.get_index() == 0)
 	board.show_selection(Vector2i(2, 6))
-	_expect("選択枠: ガイドより手前に描く", board._selection_rect.z_index == 11)
+	_expect("選択枠: ガイドより手前に描く", board._selection_rect.z_index == 12)
 	board.clear_overlays()
+
+
+func _check_check_highlight(main: Node2D) -> void:
+	var board: Board = main.board
+	_expect("王手のマス: 塗りの色は朱の半透明", Board.CHECK_FILL_COLOR == Color("b8322a40"))
+	_expect("王手のマス: 線は幅 44px 太さ 4px でマスの上端と下端から 8px 内側に置く", Board.check_line_rects(Rect2(0, 0, 70, 70)) == [Rect2(13, 8, 44, 4), Rect2(13, 58, 44, 4)])
+
+	board.update_last_move_highlight(4, 7)
+	board.show_check_highlight(4, 8)
+	_expect("王手のマス: 塗りを玉のマスに置く", board._check_fill.position == Vector2(280, 560))
+	_expect("王手のマス: 塗りは最終手のハイライトより上で駒より下に描く", _is_check_fill_between(board))
+	_expect("王手のマス: 線は持ち上げた駒より手前に描く", board._check_lines.z_index == 11)
+	board.show_selection(Vector2i(4, 8))
+	_expect("選択枠: 王手のマスの線より手前に描く", board._selection_rect.z_index == 12)
+
+	board.clear_check_highlight()
+	_expect("王手のマス: 消すと塗りも線もなくなる", board._check_fill == null and board._check_lines == null)
+
+	board.clear_last_move_highlight()
+	board.show_check_highlight(4, 8)
+	board.update_last_move_highlight(4, 7)
+	_expect("王手のマス: あとから最終手のハイライトを出しても塗りはその上で駒より下に描く", _is_check_fill_between(board))
+
+	main.board_view.rebuild()
+	_expect("王手のマス: 盤を作り直すと消える", board._check_fill == null and board._check_lines == null)
+	board.clear_overlays()
+
+
+func _is_check_fill_between(board: Board) -> bool:
+	var piece_indices := board.get_children().filter(func(child: Node) -> bool: return child is Piece and not child.is_queued_for_deletion()).map(func(child: Node) -> int: return child.get_index())
+	return board._last_move_rect.get_index() < board._check_fill.get_index() and board._check_fill.get_index() < piece_indices.min()
+
+
+func _check_check_highlight_in_one_frame() -> void:
+	var board := Board.new()
+	root.add_child(board)
+	await process_frame
+	board.show_check_highlight(4, 0)
+	board.clear_check_highlight()
+	await process_frame
+	await process_frame
+	_expect("王手のマス: 出したフレームのうちに消すと線もなくなる", board._check_lines == null and board.get_child_count() == 0)
+
+	board.show_check_highlight(4, 0)
+	board.clear_check_highlight()
+	board.show_check_highlight(4, 8)
+	await process_frame
+	await process_frame
+	_expect("王手のマス: 出したフレームのうちに消して出し直すと新しいマスに線を置く", board._check_lines != null and board._check_lines.position == Vector2(280, 560))
+	board.queue_free()
 
 
 func _check_guides(main: Node2D) -> void:
