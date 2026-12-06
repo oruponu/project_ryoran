@@ -26,6 +26,7 @@ if HAS_TORCH:
     from model import OUTPUT_SCALE, NnueModel, encode_boards
 
 HERE = Path(__file__).parent
+OVERFIT_SEEDS = (0, 1, 2)
 PIECE_VALUE = {1: 100, 2: 300, 3: 400, 4: 500, 7: 600, 5: 800, 6: 1000, 9: 700, 10: 600, 11: 600, 12: 600, 13: 1100, 14: 1300}
 
 
@@ -71,42 +72,62 @@ class TrainTest(unittest.TestCase):
         cls._tmp = tempfile.TemporaryDirectory()
         cls.psv = Path(cls._tmp.name) / "tiny.psv"
         cls.boards = make_psv(cls.psv, 256, 1)
-        torch.manual_seed(0)
         dataset = PsvDataset([cls.psv], shuffle=False)
         loader = train.make_loader(dataset, 256, 0)
         batch = next(iter(loader))
-        cls.model = NnueModel()
-        optimizer = torch.optim.Adam(cls.model.parameters(), lr=1e-2)
-        cls.losses = []
-        for _ in range(200):
-            loss = train.compute_loss(cls.model, batch)
-            optimizer.zero_grad()
-            loss.backward()
-            optimizer.step()
-            cls.losses.append(loss.item())
+        # The overfit result depends on the platform and the thread count, so train several seeds on one thread.
+        threads = torch.get_num_threads()
+        torch.set_num_threads(1)
+        cls.models, cls.losses = [], []
+        try:
+            for seed in OVERFIT_SEEDS:
+                torch.manual_seed(seed)
+                model = NnueModel()
+                optimizer = torch.optim.Adam(model.parameters(), lr=1e-2)
+                losses = []
+                for _ in range(200):
+                    loss = train.compute_loss(model, batch)
+                    optimizer.zero_grad()
+                    loss.backward()
+                    optimizer.step()
+                    losses.append(loss.item())
+                cls.models.append(model)
+                cls.losses.append(losses)
+        finally:
+            torch.set_num_threads(threads)
 
     @classmethod
     def tearDownClass(cls):
         cls._tmp.cleanup()
 
     def test_overfits_tiny_data(self):
-        self.assertLess(self.losses[-1], 0.1 * self.losses[0])
+        for losses in self.losses:
+            self.assertLess(losses[-1], 0.1 * losses[0])
 
-    def test_quantized_net_tracks_float_model(self):
+    def quantization_errors(self, model, calibration_boards=None):
         stats = {}
-        net = export.quantize(self.model, stats)
+        net = export.quantize(model, stats, calibration_boards)
         path = Path(self._tmp.name) / "net.bin"
         write_net(path, net)
         net = read_net(path)
         stm, nstm = encode_boards(self.boards)
         with torch.no_grad():
-            expected = self.model(stm, nstm).numpy() * OUTPUT_SCALE
-        errors = [abs(evaluate(net, b) - e) for b, e in zip(self.boards, expected)]
-        print(
-            f"\nquantization error: median {np.median(errors):.2f} cp, "
-            f"max {max(errors):.1f} cp, stats {stats}"
-        )
-        self.assertLess(np.median(errors), 20)
+            expected = model(stm, nstm).numpy() * OUTPUT_SCALE
+        return np.array([evaluate(net, b) - e for b, e in zip(self.boards, expected)]), stats
+
+    def test_quantized_net_tracks_float_model(self):
+        medians = []
+        for seed, model in zip(OVERFIT_SEEDS, self.models):
+            raw, _ = self.quantization_errors(model)
+            errors, stats = self.quantization_errors(model, self.boards)
+            print(
+                f"\nseed {seed}: quantization error median {np.median(np.abs(raw)):.2f} cp (mean {raw.mean():+.2f}), "
+                f"calibrated median {np.median(np.abs(errors)):.2f} cp (mean {errors.mean():+.2f}), stats {stats}"
+            )
+            self.assertLess(abs(stats["calibration_offset_after_cp"]), 1.0)
+            self.assertLess(abs(errors.mean()), 1.0)
+            medians.append(np.median(np.abs(errors)))
+        self.assertLess(max(medians), 20)
 
     def test_quantize_known_model(self):
         model = NnueModel()
@@ -218,6 +239,22 @@ class TrainCliTest(unittest.TestCase):
             self.assertIn("lr 5.00e-04", lines[1])
             self.assertTrue((out / "epoch-001.pt").exists())
             self.assertTrue((out / "epoch-002.pt").exists())
+
+            net = Path(tmp) / "net.bin"
+            result = subprocess.run(
+                [
+                    sys.executable, str(HERE / "export.py"), str(out / "epoch-002.pt"), str(net),
+                    "--calibrate", str(data), "--calibrate-count", "16",
+                ],  # fmt: skip
+                check=True,
+                cwd=HERE,
+                capture_output=True,
+                text=True,
+            )
+            after = [line for line in result.stdout.splitlines() if line.startswith("calibration_offset_after_cp")]
+            self.assertEqual(len(after), 1)
+            self.assertLess(abs(float(after[0].split(":")[1])), 1.0)
+            read_net(net)
 
 
 class ExportCliTest(unittest.TestCase):
