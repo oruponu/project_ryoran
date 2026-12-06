@@ -1,0 +1,2 @@
+cshogi==1.0.9
+numpy

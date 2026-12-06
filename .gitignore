@@ -16,6 +16,7 @@ dist/
 extension_src/build/
 
 tools/selfplay/.venv/
+tools/nnue/.venv/
 tools/selfplay/engines/
 tools/selfplay/results/
 __pycache__/
