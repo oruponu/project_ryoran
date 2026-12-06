@@ -64,6 +64,9 @@ func _snapshot(main: Node2D) -> Dictionary:
 		"win_rate_bar": main.win_rate_bar.position,
 		"button_height": main.new_game_button.custom_minimum_size.y,
 		"dialog_button_height": main.common_dialog.yes_button.custom_minimum_size.y,
+		"sente_card": main.sente_turn_card.position,
+		"gote_card": main.gote_turn_card.position,
+		"card_size": main.sente_turn_card.size,
 		"buttons_vertical": main.button_container.vertical,
 	}
 
@@ -90,7 +93,9 @@ func _rects(main: Node2D) -> Dictionary:
 		"先手の駒台": Rect2(main.sente_piece_stand.position, main.sente_piece_stand.get_stand_size()),
 		"勝率バー": Rect2(main.win_rate_bar.position, main.win_rate_bar.size),
 		"ボタン": Rect2(main.button_container.position, main.button_container.size),
-		"直前の指し手": Rect2(main.last_move_label.position, main.last_move_label.size),
+		"直前の指し手": Rect2(main.last_move_panel.position, main.last_move_panel.size),
+		"後手の札": Rect2(main.gote_turn_card.position, main.gote_turn_card.size),
+		"先手の札": Rect2(main.sente_turn_card.position, main.sente_turn_card.size),
 	}
 
 
@@ -110,6 +115,11 @@ func _check_fit(main: Node2D, size: Vector2) -> void:
 	_expect("%s: 後手の駒台は盤の上にある" % size, rects["後手の駒台"].end.y <= rects["盤"].position.y)
 	_expect("%s: 先手の駒台は盤の下にある" % size, rects["先手の駒台"].position.y >= rects["盤"].end.y)
 	_expect("%s: ボタンは最下部にある" % size, is_equal_approx(rects["ボタン"].end.y, size.y - 40.0))
+	_expect("%s: 後手の札の左端を盤にそろえる" % size, is_equal_approx(rects["後手の札"].position.x, rects["盤"].position.x))
+	_expect("%s: 直前の指し手の右端を盤にそろえる" % size, is_equal_approx(rects["直前の指し手"].end.x, rects["盤"].end.x))
+	_expect("%s: 札と直前の指し手を上から 40px の 1 段に並べる" % size, rects["後手の札"].position.y == 40.0 and rects["先手の札"].position.y == 40.0 and rects["直前の指し手"].position.y == 40.0)
+	_expect("%s: 札の大きさは 190×80" % size, rects["後手の札"].size == Vector2(190, 80) and rects["先手の札"].size == Vector2(190, 80))
+	_expect("%s: 直前の指し手の大きさは 275×80" % size, rects["直前の指し手"].size == Vector2(275, 80))
 
 
 func _check_button_heights(main: Node2D, height: float) -> void:
@@ -123,8 +133,12 @@ func _check_button_heights(main: Node2D, height: float) -> void:
 func _check_portrait_visibility(main: Node2D) -> void:
 	_expect("縦: 駒台を横並びにする", main.sente_piece_stand.is_horizontal and main.gote_piece_stand.is_horizontal)
 	_expect("縦: 棋譜ボタンを表示する", main.history_button.visible)
-	_expect("縦: 直前の指し手を表示する", main.last_move_label.visible)
+	_expect("縦: 直前の指し手を表示する", main.last_move_panel.visible)
 	_expect("縦: ボタンを横に並べる", not main.button_container.vertical)
+	var text: String = main.last_move_label.text
+	main.last_move_label.text = "123 ▲同　成銀"
+	_expect("縦: 直前の指し手が最も長くても幅 275px に収まる", main.last_move_panel.get_combined_minimum_size().x <= 275.0)
+	main.last_move_label.text = text
 	_expect("縦: 棋譜は閉じている", not main.move_history_panel.visible and not main.history_backdrop.visible)
 
 
@@ -157,7 +171,7 @@ func _check_restore(main: Node2D, snapshot: Dictionary) -> void:
 	_expect("横に戻す: 駒台を縦並びにする", not main.sente_piece_stand.is_horizontal and not main.gote_piece_stand.is_horizontal)
 	_expect("横に戻す: 棋譜パネルを表示する", main.move_history_panel.visible)
 	_expect("横に戻す: 棋譜ボタンを隠す", not main.history_button.visible)
-	_expect("横に戻す: 直前の指し手を隠す", not main.last_move_label.visible)
+	_expect("横に戻す: 直前の指し手を隠す", not main.last_move_panel.visible)
 	main.layout.set_history_open(false)
 	_expect("横に戻す: 横では棋譜を閉じる操作を無視する", main.move_history_panel.visible)
 
@@ -177,3 +191,6 @@ func _check_landscape(main: Node2D) -> void:
 	_expect("横: ボタンを縦に並べる", main.button_container.vertical)
 	_expect("横: ボタンの列の左上は (75, 330) で幅は 225px", buttons.position == Vector2(75, 330) and buttons.size.x == 225.0)
 	_expect("横: ボタンの列は 2 枚の札の間に収まる", buttons.position.y >= gote_card.end.y and buttons.end.y <= sente_card.position.y)
+	_expect("横: 札の大きさは 225×80", gote_card.size == Vector2(225, 80) and sente_card.size == Vector2(225, 80))
+	_expect("横: 後手の札と後手の駒台が重ならない", not gote_card.intersects(Rect2(main.gote_piece_stand.position, main.gote_piece_stand.get_stand_size())))
+	_expect("横: 直前の指し手を隠す", not main.last_move_panel.visible)

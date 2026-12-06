@@ -15,7 +15,8 @@ extends Node2D
 @onready var sente_turn_card: TurnCard = $SenteTurnCard
 @onready var gote_turn_card: TurnCard = $GoteTurnCard
 @onready var check_label: CheckLabel = $CanvasLayer/CheckLabel
-@onready var last_move_label: Label = $CanvasLayer/LastMoveLabel
+@onready var last_move_panel: PanelContainer = $LastMovePanel
+@onready var last_move_label: Label = $LastMovePanel/LastMoveLabel
 @onready var win_rate_bar: WinRateBar = $WinRateBar
 @onready var common_dialog: CommonDialog = $CommonDialog
 @onready var audio_stream_player: GameAudioPlayer = $AudioStreamPlayer
@@ -77,7 +78,9 @@ func _ready() -> void:
 		move_history_panel,
 		button_container,
 		win_rate_bar,
-		last_move_label,
+		sente_turn_card,
+		gote_turn_card,
+		last_move_panel,
 		history_button,
 		history_backdrop,
 		common_dialog
@@ -98,6 +101,7 @@ func _apply_theme() -> void:
 	win_rate_bar.theme = theme
 	sente_turn_card.theme = theme
 	gote_turn_card.theme = theme
+	last_move_panel.theme = theme
 
 
 func _on_history_entries_changed() -> void:

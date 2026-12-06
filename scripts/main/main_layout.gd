@@ -13,8 +13,10 @@ const PORTRAIT_HEADER_BOTTOM = 140.0
 const PORTRAIT_BOTTOM_MARGIN = 40.0
 const PORTRAIT_STAND_GAP = 20.0
 const PORTRAIT_WIN_RATE_GAP = 24.0
-const PORTRAIT_LAST_MOVE_TOP = 96.0
-const PORTRAIT_LAST_MOVE_SIZE = Vector2(400, 34)
+const PORTRAIT_TOP_ROW_Y = 40.0
+const PORTRAIT_CARD_SIZE = Vector2(190, 80)
+const PORTRAIT_LAST_MOVE_PANEL_SIZE = Vector2(275, 80)
+const PORTRAIT_TOP_ROW_GAP = 10.0
 const PORTRAIT_HISTORY_SIZE = Vector2(400, 900)
 const OVERLAY_Z_INDEX = 20
 
@@ -28,7 +30,9 @@ var _gote_stand: PieceStand
 var _move_history_panel: MoveHistoryPanel
 var _button_container: BoxContainer
 var _win_rate_bar: WinRateBar
-var _last_move_label: Label
+var _sente_turn_card: TurnCard
+var _gote_turn_card: TurnCard
+var _last_move_panel: PanelContainer
 var _history_button: Button
 var _history_backdrop: ColorRect
 var _common_dialog: CommonDialog
@@ -45,7 +49,9 @@ func _init(
 	move_history_panel: MoveHistoryPanel,
 	button_container: BoxContainer,
 	win_rate_bar: WinRateBar,
-	last_move_label: Label,
+	sente_turn_card: TurnCard,
+	gote_turn_card: TurnCard,
+	last_move_panel: PanelContainer,
 	history_button: Button,
 	history_backdrop: ColorRect,
 	common_dialog: CommonDialog
@@ -57,7 +63,9 @@ func _init(
 	_move_history_panel = move_history_panel
 	_button_container = button_container
 	_win_rate_bar = win_rate_bar
-	_last_move_label = last_move_label
+	_sente_turn_card = sente_turn_card
+	_gote_turn_card = gote_turn_card
+	_last_move_panel = last_move_panel
 	_history_button = history_button
 	_history_backdrop = history_backdrop
 	_common_dialog = common_dialog
@@ -71,6 +79,9 @@ func _init(
 		"buttons_position": button_container.position,
 		"buttons_size": button_container.size,
 		"win_rate_bar": win_rate_bar.position,
+		"sente_card_position": sente_turn_card.position,
+		"gote_card_position": gote_turn_card.position,
+		"card_size": sente_turn_card.size,
 	}
 
 
@@ -110,7 +121,7 @@ func apply(portrait: bool, visible_size: Vector2) -> void:
 	_set_button_height(PORTRAIT_BUTTON_HEIGHT if portrait else 0.0)
 	_history_button.visible = portrait
 	_button_container.vertical = not portrait
-	_last_move_label.visible = portrait
+	_last_move_panel.visible = portrait
 	if changed:
 		_history_backdrop.visible = false
 		_move_history_panel.visible = not portrait
@@ -169,8 +180,12 @@ func _apply_portrait(visible_size: Vector2) -> void:
 	_win_rate_bar.position = Vector2(board_left, sente_top + stand_size.y + PORTRAIT_WIN_RATE_GAP)
 	_button_container.position = Vector2((visible_size.x - buttons_size.x) / 2.0, footer_top)
 
-	_last_move_label.size = PORTRAIT_LAST_MOVE_SIZE
-	_last_move_label.position = Vector2((visible_size.x - PORTRAIT_LAST_MOVE_SIZE.x) / 2.0, PORTRAIT_LAST_MOVE_TOP)
+	_gote_turn_card.size = PORTRAIT_CARD_SIZE
+	_gote_turn_card.position = Vector2(board_left, PORTRAIT_TOP_ROW_Y)
+	_sente_turn_card.size = PORTRAIT_CARD_SIZE
+	_sente_turn_card.position = Vector2(board_left + PORTRAIT_CARD_SIZE.x + PORTRAIT_TOP_ROW_GAP, PORTRAIT_TOP_ROW_Y)
+	_last_move_panel.size = PORTRAIT_LAST_MOVE_PANEL_SIZE
+	_last_move_panel.position = Vector2(board_left + (PORTRAIT_CARD_SIZE.x + PORTRAIT_TOP_ROW_GAP) * 2.0, PORTRAIT_TOP_ROW_Y)
 
 	_history_backdrop.position = Vector2.ZERO
 	_history_backdrop.size = visible_size
@@ -187,6 +202,10 @@ func _apply_landscape() -> void:
 	_win_rate_bar.position = _landscape.win_rate_bar
 	_button_container.position = _landscape.buttons_position
 	_button_container.size = _landscape.buttons_size
+	_sente_turn_card.position = _landscape.sente_card_position
+	_sente_turn_card.size = _landscape.card_size
+	_gote_turn_card.position = _landscape.gote_card_position
+	_gote_turn_card.size = _landscape.card_size
 	_move_history_panel.position = _landscape.history_position
 	_move_history_panel.size = _landscape.history_size
 	_move_history_panel.z_index = 0

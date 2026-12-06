@@ -17,9 +17,6 @@ font_size = 128
 font_color = Color(1, 0.2, 0.2, 1)
 outline_size = 32
 
-[sub_resource type="LabelSettings" id="LabelSettings_1bvp3"]
-font_size = 24
-
 [node name="Main" type="Node2D" unique_id=1752977430]
 script = ExtResource("1_7mycd")
 
@@ -56,6 +53,17 @@ offset_left = 1300.0
 offset_top = 112.5
 offset_right = 1525.0
 offset_bottom = 787.5
+
+[node name="LastMovePanel" type="PanelContainer" parent="." unique_id=1036020635]
+visible = false
+offset_right = 40.0
+offset_bottom = 40.0
+
+[node name="LastMoveLabel" type="Label" parent="LastMovePanel" unique_id=68474242]
+layout_mode = 2
+theme_type_variation = &"LastMoveLabel"
+horizontal_alignment = 1
+vertical_alignment = 1
 
 [node name="HistoryBackdrop" type="ColorRect" parent="." unique_id=1360369668]
 visible = false
@@ -117,14 +125,6 @@ label_settings = SubResource("LabelSettings_lquwl")
 horizontal_alignment = 1
 vertical_alignment = 1
 script = ExtResource("4_lquwl")
-
-[node name="LastMoveLabel" type="Label" parent="CanvasLayer" unique_id=725205800]
-visible = false
-offset_right = 40.0
-offset_bottom = 24.0
-label_settings = SubResource("LabelSettings_1bvp3")
-horizontal_alignment = 1
-vertical_alignment = 1
 
 [node name="WinRateBar" parent="." unique_id=556437155 instance=ExtResource("7_b1x3f")]
 offset_left = 462.5
