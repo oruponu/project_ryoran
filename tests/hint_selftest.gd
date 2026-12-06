@@ -128,13 +128,15 @@ func _check_arrow_lifecycle() -> void:
 	root.add_child(board)
 
 	var entries: Array[Dictionary] = [
-		{"from": Vector2(0, 0), "to": Vector2(70, 70)},
-		{"from": Vector2(70, 0), "to": Vector2(0, 70)},
-		{"from": Vector2(140, 0), "to": Vector2(140, 70)},
+		{"from": Vector2(0, 0), "to": Vector2(70, 70), "rank": 1},
+		{"from": Vector2(70, 0), "to": Vector2(0, 70), "rank": 2},
+		{"from": Vector2(140, 0), "to": Vector2(140, 70), "rank": 3},
 	]
 
 	board.show_hint_arrows(entries)
 	_expect("矢印: 3本生成", board._hint_arrows.size() == 3)
+	var first: HintArrow = board._hint_arrows.filter(func(a: HintArrow) -> bool: return a.rank == 1)[0]
+	_expect("矢印: 1 位を最も上に描く", board._hint_arrows.all(func(a: HintArrow) -> bool: return a.get_index() <= first.get_index()))
 
 	board.show_hint_arrows(entries.slice(0, 1))
 	_expect("矢印: もう一度表示すると前の矢印は置き換わる (1本)", board._hint_arrows.size() == 1)
@@ -146,6 +148,13 @@ func _check_arrow_lifecycle() -> void:
 	_expect("矢印: 空エントリで0本", board._hint_arrows.is_empty())
 
 	board.queue_free()
+
+	var points := HintArrow.body_points(Vector2(35, 35), Vector2(35, 315), 12.0)
+	var ys := Array(points).map(func(p: Vector2) -> float: return p.y)
+	var xs := Array(points).map(func(p: Vector2) -> float: return p.x)
+	_expect("矢印の形: 7 点の多角形", points.size() == 7)
+	_expect("矢印の形: 移動元の中心から 20px 先で始まり移動先の中心まで 12px 残して終わる", is_equal_approx(ys.min(), 55.0) and is_equal_approx(ys.max(), 303.0))
+	_expect("矢印の形: 頭の幅は太さの 3.2 倍", is_equal_approx(xs.max() - xs.min(), 38.4))
 
 
 func _check_promotion_decision() -> void:
@@ -257,7 +266,13 @@ func _check_arrows_follow_analysis() -> void:
 	worker.analysis_updated.emit([_move(0.60)])
 	_expect("矢印の追従: ヒントを消した後は描き直さない", main.board._hint_arrows.is_empty())
 
+	var drop := _move(0.60)
+	drop.is_drop = true
+	drop.to_row = 4
 	_expect("持ち駒の有無: 持っていない駒は false", not main.game_state.has_hand_piece(false, PieceState.Type.PAWN))
+	main._hint_moves.assign([drop, _move(0.60)])
+	main._show_hint_arrows()
+	_expect("矢印: 持っていない駒を打つ手を飛ばしても順位は候補の順位のまま", main.board._hint_arrows.size() == 1 and main.board._hint_arrows[0].rank == 2)
 
 	main.queue_free()
 	await process_frame

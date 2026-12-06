@@ -224,11 +224,13 @@ func clear_last_move_highlight() -> void:
 func show_hint_arrows(entries: Array[Dictionary]) -> void:
 	clear_hint_arrows()
 
-	for entry in entries:
+	var ordered := entries.duplicate()
+	ordered.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.rank > b.rank)
+	for entry in ordered:
 		var arrow := HintArrow.new()
 		arrow.z_index = 6
 		add_child(arrow)
-		arrow.setup(entry.from, entry.to)
+		arrow.setup(entry.from, entry.to, entry.rank)
 		_hint_arrows.append(arrow)
 
 

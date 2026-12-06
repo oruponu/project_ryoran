@@ -76,7 +76,7 @@ func _check_cancel_on_change(main: Node2D) -> void:
 	var piece: Piece = main.board_view._node_for(state)
 	var base_scale := piece.scale
 	main.input_controller.handle_tap(Vector2i(2, 6), state, true)
-	var arrows: Array[Dictionary] = [{"from": Vector2(35, 35), "to": Vector2(105, 105)}]
+	var arrows: Array[Dictionary] = [{"from": Vector2(35, 35), "to": Vector2(105, 105), "rank": 1}]
 	main.board.show_hint_arrows(arrows)
 
 	main.layout.apply(true, Vector2(720, 1280))

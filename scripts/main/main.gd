@@ -499,7 +499,8 @@ func _refresh_hint_arrows() -> void:
 
 func _show_hint_arrows() -> void:
 	var entries: Array[Dictionary] = []
-	for move in _hint_moves:
+	for i in _hint_moves.size():
+		var move := _hint_moves[i]
 		var from_pos: Variant = _hint_from_position(move)
 		if from_pos == null:
 			continue
@@ -507,6 +508,7 @@ func _show_hint_arrows() -> void:
 		entries.append({
 			"from": from_pos,
 			"to": GameConfig.cell_to_position(move.to_col, move.to_row),
+			"rank": i + 1,
 		})
 
 	board.show_hint_arrows(entries)
