@@ -11,6 +11,7 @@ bin/*
 !bin/*.gdextension
 
 dist/
+.wrangler/
 
 extension_src/build/
 
