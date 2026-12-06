@@ -124,6 +124,24 @@ int eval_start() {
 	return board ? Nnue::evaluate(*board) : 0;
 }
 
+void test_evaluate_before_load() {
+	check(!Nnue::is_loaded(), "nnue: no net before load");
+	std::optional<BoardState> board = BoardState::from_sfen(START_SFEN);
+	check(board.has_value(), "nnue: start sfen parses before load");
+	if (!board) {
+		return;
+	}
+	Nnue::Accumulator parent;
+	Nnue::refresh(*board, parent);
+	Shogi::MoveList move_list;
+	MoveGenerator::get_legal_moves(*board, move_list);
+	const Shogi::UndoInfo undo = board->apply_move(move_list[0]);
+	Nnue::Accumulator child;
+	Nnue::update(*board, undo, parent, child);
+	check(Nnue::evaluate(*board) == 0 && Nnue::evaluate(*board, child) == 0, "nnue: evaluate before load returns 0");
+	board->undo_move(undo);
+}
+
 void test_load_fixture(const std::filesystem::path &data_dir) {
 	std::vector<uint8_t> data = load_fixture_bytes(data_dir);
 	check(data.size() == 1218372, "nnue: fixture size");
@@ -386,6 +404,7 @@ void run_nnue_tests(const std::filesystem::path &data_dir) {
 	test_known_indices();
 	test_hand_cap();
 	test_matches_python(data_dir);
+	test_evaluate_before_load();
 	test_load_fixture(data_dir);
 	test_reject_bad_files(data_dir);
 	test_nnue_matches_python(data_dir);

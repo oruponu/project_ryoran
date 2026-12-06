@@ -96,11 +96,16 @@ struct NetData {
 	int8_t w2[Nnue::L2_SIZE][Nnue::L1_SIZE];
 	int32_t b3;
 	int8_t w3[Nnue::L2_SIZE];
-	int32_t out_num;
-	int32_t out_den;
+};
+
+// Kept apart from NetData so that the large weights stay zero-initialized.
+struct OutputScale {
+	int32_t num = 0;
+	int32_t den = 1;
 };
 
 NetData net;
+OutputScale output_scale;
 bool net_loaded = false;
 
 template <typename T>
@@ -146,13 +151,15 @@ bool Nnue::load(std::span<const uint8_t> data) {
 		return false;
 	}
 
-	std::vector<NetData> holder(1);
-	NetData &candidate = holder[0];
-	std::memcpy(&candidate.out_num, data.data() + 24, 4);
-	std::memcpy(&candidate.out_den, data.data() + 28, 4);
-	if (candidate.out_den <= 0) {
+	OutputScale scale;
+	std::memcpy(&scale.num, data.data() + 24, 4);
+	std::memcpy(&scale.den, data.data() + 28, 4);
+	if (scale.den <= 0) {
 		return false;
 	}
+
+	std::vector<NetData> holder(1);
+	NetData &candidate = holder[0];
 
 	const uint8_t *cursor = data.data() + HEADER_SIZE;
 	cursor = read_array(cursor, candidate.ft_bias, FT_SIZE);
@@ -170,6 +177,7 @@ bool Nnue::load(std::span<const uint8_t> data) {
 	}
 
 	net = candidate;
+	output_scale = scale;
 	net_loaded = true;
 	return true;
 }
@@ -253,6 +261,10 @@ void Nnue::update(const BoardState &board, const Shogi::UndoInfo &undo, const Ac
 }
 
 int Nnue::evaluate(const BoardState &board, const Accumulator &acc) {
+	if (!net_loaded) {
+		return 0;
+	}
+
 	Turn turn = board.get_turn_to_move();
 	const int16_t *own = acc.values[std::to_underlying(turn)];
 	const int16_t *opponent = acc.values[1 - std::to_underlying(turn)];
@@ -286,7 +298,7 @@ int Nnue::evaluate(const BoardState &board, const Accumulator &acc) {
 		out += net.w3[i] * y2[i];
 	}
 
-	int64_t centipawns = static_cast<int64_t>(out) * net.out_num / net.out_den;
+	int64_t centipawns = static_cast<int64_t>(out) * output_scale.num / output_scale.den;
 	return static_cast<int>(std::clamp<int64_t>(centipawns, -MAX_EVAL, MAX_EVAL));
 }
 
