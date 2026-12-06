@@ -17,6 +17,7 @@ func _initialize() -> void:
 	await process_frame
 
 	await _check_piece_shadow(main)
+	await _check_promoted_text(main)
 
 	main.queue_free()
 	for i in 10:
@@ -124,3 +125,11 @@ func _check_piece_shadow(main: Node2D) -> void:
 	main.game_state.set_promoted(gote.state, true)
 	await gote.play_flip()
 	_expect("駒の影: 成って裏返ったあとも画面の右下 (2, 4) にずらす", _shadow_offset(gote).is_equal_approx(Vector2(2, 4)))
+
+
+func _check_promoted_text(main: Node2D) -> void:
+	var gote: Piece = main.board_view._node_for(main.game_state.get_piece(2, 2))
+	_expect("駒の文字: 成っていない駒の文字は黒", gote.label.modulate == Color.BLACK)
+	main.game_state.set_promoted(gote.state, true)
+	await gote.play_flip()
+	_expect("駒の文字: 成った駒の文字は臙脂", gote.label.modulate == Color("8f1d21"))

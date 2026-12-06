@@ -12,6 +12,7 @@ const SHADOW_OFFSET = Vector2(2, 4)
 const HELD_SHADOW_OFFSET = Vector2(3, 7)
 const SHADOW_COLOR = Color("2a180866")
 const HELD_SHADOW_COLOR = Color("2a180880")
+const PROMOTED_TEXT_COLOR = Color("8f1d21")
 const PIECE_DATA = {
 	PieceState.Type.KING: {
 		"default": "玉",
@@ -109,7 +110,7 @@ func refresh_display() -> void:
 	label.text = display_text
 
 	if state.is_promoted:
-		label.modulate = Color(0.8, 0, 0)
+		label.modulate = PROMOTED_TEXT_COLOR
 	else:
 		label.modulate = Color.BLACK
 
