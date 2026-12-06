@@ -158,7 +158,7 @@ void test_reject_bad_files(const std::filesystem::path &data_dir) {
 	std::vector<uint8_t> bad_magic = good;
 	bad_magic[0] = 'X';
 	std::vector<uint8_t> bad_ft_size = good;
-	bad_ft_size[12] = 128;
+	put_i32(bad_ft_size, 12, 128);
 	std::vector<uint8_t> bad_version = good;
 	bad_version[4] = 2;
 	std::vector<uint8_t> zero_den = good;
