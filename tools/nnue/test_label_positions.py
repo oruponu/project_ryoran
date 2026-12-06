@@ -20,6 +20,7 @@ DEFAULT_ENGINE = REPO / "extension_src" / "build" / "test" / "shogi_usi.exe"
 ENGINE = Path(os.environ.get("SHOGI_USI", DEFAULT_ENGINE)).resolve()
 GO = "go byoyomi 50"
 MATE_IN_1 = "8k/9/8P/9/9/9/9/9/4K4 b G 1"
+needs_engine = unittest.skipUnless(ENGINE.exists(), f"{ENGINE} is not built")
 
 # MODE is "ok", "hang" or "crash"; TARGET is the one sfen that triggers it.
 FAKE_ENGINE = textwrap.dedent(
@@ -108,6 +109,7 @@ class LabelTestCase(unittest.TestCase):
 
 
 class TestLabel(LabelTestCase):
+    @needs_engine
     def test_labels_scores_and_moves(self):
         self.run_main()
         out = psv.read_records(self.out)
@@ -138,6 +140,7 @@ class TestLabel(LabelTestCase):
             self.assertEqual(cshogi.move_to_usi(move), first_legal_usi(board))
             self.assertEqual(int(record["score"]), 17)
 
+    @needs_engine
     def test_drops_mate_positions(self):
         mate = psv.make_record(cshogi.Board(MATE_IN_1), 0, 0)
         arr = np.array(list(self.inputs[:5]) + [mate], dtype=psv.PSV_DTYPE)
@@ -147,6 +150,7 @@ class TestLabel(LabelTestCase):
         self.assertNotIn(psv.record_hash(mate), self.hashes(out))
         self.assertGreater(len(out), 0)
 
+    @needs_engine
     def test_resume_skips_done(self):
         self.run_main(extra=["--limit", "10"], workers="1")
         first = psv.read_records(self.out)
