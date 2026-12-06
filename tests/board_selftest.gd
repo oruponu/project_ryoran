@@ -9,6 +9,7 @@ func _initialize() -> void:
 	_check_shadow_texture()
 	_check_texture_files()
 	_check_surfaces()
+	_check_frame_rects()
 
 	root.get_node("GameConfig").save_path = ""
 	var scene: PackedScene = load("res://scenes/main/main.tscn")
@@ -136,6 +137,16 @@ func _check_promoted_text(main: Node2D) -> void:
 	_expect("駒の文字: 成った駒の文字は臙脂", gote.label.modulate == Color("8f1d21"))
 
 
+func _check_frame_rects() -> void:
+	var cell := Rect2(0, 0, 70, 70)
+	var rects := Board.frame_rects(cell, 4.0)
+	var area := 0.0
+	for r in rects:
+		area += r.get_area()
+	_expect("選択枠: 帯は 4 つの矩形でマスに収まる", rects.size() == 4 and rects.all(func(r: Rect2) -> bool: return cell.encloses(r)))
+	_expect("選択枠: 4 つの矩形は重ならず幅 4px の帯を埋める", is_equal_approx(area, 70.0 * 70.0 - 62.0 * 62.0))
+
+
 func _check_last_move(main: Node2D) -> void:
 	var board: Board = main.board
 	board.update_last_move_highlight(2, 5)
@@ -155,4 +166,6 @@ func _check_last_move(main: Node2D) -> void:
 	main.board_view.rebuild()
 	board.update_last_move_highlight(2, 5)
 	_expect("最終手のハイライト: 盤を作り直したあとも駒より下に描く", board._last_move_rect.get_index() == 0)
+	board.show_selection(Vector2i(2, 6))
+	_expect("選択枠: ガイドより手前に描く", board._selection_rect.z_index == 11)
 	board.clear_overlays()

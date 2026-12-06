@@ -23,8 +23,8 @@ const GROUND_SHADOW_OFFSET = Vector2(0, 14)
 const GUIDE_COLOR = Color(0.0, 0.7, 1.0, 0.4)
 const LAST_MOVE_COLOR = Color("b8322a4d")
 const LAST_MOVE_FADE_SEC = 0.2
-const SELECTION_COLOR = Color(1.0, 0.55, 0.0)
 const SELECTION_WIDTH = 4.0
+const SELECTION_RIM_WIDTH = 2.0
 const MARGIN = 22.5
 
 
@@ -32,7 +32,7 @@ var _active_guides: Array[ColorRect] = []
 var _last_move_rect: ColorRect = null
 var _last_move_tween: Tween = null
 var _hint_arrows: Array[HintArrow] = []
-var _selection_rect: ReferenceRect = null
+var _selection_rect: Node2D = null
 
 
 func _ready() -> void:
@@ -126,17 +126,32 @@ func clear_guides() -> void:
 
 func show_selection(coord: Vector2i) -> void:
 	if _selection_rect == null:
-		_selection_rect = ReferenceRect.new()
-		_selection_rect.editor_only = false
-		_selection_rect.border_color = SELECTION_COLOR
-		_selection_rect.border_width = SELECTION_WIDTH
-		_selection_rect.size = Vector2(GameConfig.GRID_SIZE, GameConfig.GRID_SIZE)
-		_selection_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_selection_rect = Node2D.new()
 		_selection_rect.z_index = 11
+		_selection_rect.draw.connect(_draw_selection)
 		add_child(_selection_rect)
 
 	_selection_rect.position = Vector2(coord * GameConfig.GRID_SIZE)
 	_selection_rect.visible = true
+
+
+func _draw_selection() -> void:
+	var cell := Rect2(0, 0, GameConfig.GRID_SIZE, GameConfig.GRID_SIZE)
+	for rect in frame_rects(cell, SELECTION_WIDTH):
+		_selection_rect.draw_rect(rect, WaTheme.SHU)
+	for rect in frame_rects(cell.grow(-SELECTION_WIDTH), SELECTION_RIM_WIDTH):
+		_selection_rect.draw_rect(rect, WaTheme.WASHI)
+
+
+static func frame_rects(rect: Rect2, width: float) -> Array[Rect2]:
+	var side_height := rect.size.y - width * 2
+	var rects: Array[Rect2] = [
+		Rect2(rect.position.x, rect.position.y, rect.size.x, width),
+		Rect2(rect.position.x, rect.end.y - width, rect.size.x, width),
+		Rect2(rect.position.x, rect.position.y + width, width, side_height),
+		Rect2(rect.end.x - width, rect.position.y + width, width, side_height),
+	]
+	return rects
 
 
 func clear_selection() -> void:
