@@ -213,7 +213,7 @@ func _check_restore_while_mated() -> void:
 	_expect("再開: 聞き直しでは「投了する」を朱の木札にする", main.common_dialog.yes_button.theme_type_variation == &"DangerButton")
 	_expect("再開: ダイアログにテーマを割り当てる", main.common_dialog.overlay.theme != null)
 	_expect("再開: 聞き直しの間は先手の札のハイライトを残す", main.sente_turn_card.is_active)
-	_expect("再開: 詰まされた局面でも玉のマスのハイライトを表示する", main.board._check_fill != null)
+	_expect("再開: 詰まされた局面でも手番の側の玉のマスのハイライトを表示する", main.board._check_fill != null and main.board._check_fill.position == Vector2(350, 490))
 
 	main.common_dialog._on_no_pressed()
 	await process_frame
@@ -274,7 +274,7 @@ func _check_mate_by_move() -> void:
 	var deadline := Time.get_ticks_msec() + 10000
 	while not main.common_dialog.visible and Time.get_ticks_msec() < deadline:
 		await process_frame
-	_expect("着手: 詰ませると玉のマスのハイライトを表示する", main.common_dialog.visible and main.board._check_fill != null)
+	_expect("着手: 詰ませると相手の玉のマスのハイライトを表示する", main.common_dialog.visible and main.board._check_fill != null and main.board._check_fill.position == Vector2(350, 490))
 	_expect("着手: 詰ませても王手の印は出さない", not main.board.is_check_seal_playing())
 	main.common_dialog._on_yes_pressed()
 	await process_frame
