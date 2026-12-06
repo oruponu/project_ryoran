@@ -48,6 +48,7 @@ def main():
     parser.add_argument("--epochs", type=int, default=10)
     parser.add_argument("--batch-size", type=int, default=16384)
     parser.add_argument("--lr", type=float, default=1e-3)
+    parser.add_argument("--lr-decay", type=float, default=1.0, help="learning rate factor applied after each epoch")
     parser.add_argument("--device", default=default_device())
     parser.add_argument("--workers", type=int, default=4)
     parser.add_argument("--seed", type=int, default=0)
@@ -62,10 +63,12 @@ def main():
     val_loader = make_loader(val_set, args.batch_size, args.workers)
     model = NnueModel().to(args.device)
     optimizer = torch.optim.Adam(model.parameters(), lr=args.lr)
+    scheduler = torch.optim.lr_scheduler.ExponentialLR(optimizer, gamma=args.lr_decay)
     for epoch in range(1, args.epochs + 1):
         model.train()
         train_set.set_epoch(epoch)
         start = time.time()
+        lr = optimizer.param_groups[0]["lr"]
         total, count = 0.0, 0
         for batch in make_loader(train_set, args.batch_size, args.workers):
             batch = [t.to(args.device) for t in batch]
@@ -75,10 +78,11 @@ def main():
             optimizer.step()
             total += loss.item() * len(batch[2])
             count += len(batch[2])
+        scheduler.step()
         val_loss = validate(model, val_loader, args.device, args.result_weight)
         torch.save(model.state_dict(), out / f"epoch-{epoch:03d}.pt")
         print(
-            f"epoch {epoch:03d} train {total / count:.6f} val {val_loss:.6f} "
+            f"epoch {epoch:03d} lr {lr:.2e} train {total / count:.6f} val {val_loss:.6f} "
             f"time {time.time() - start:.0f}s",
             flush=True,
         )

@@ -192,6 +192,34 @@ class TrainTest(unittest.TestCase):
         self.assertNotEqual(first, second)
 
 
+@unittest.skipUnless(HAS_TORCH, "torch is not installed")
+class TrainCliTest(unittest.TestCase):
+    def test_writes_checkpoints_and_decays_lr(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            data = Path(tmp) / "train.psv"
+            val = Path(tmp) / "val.psv"
+            make_psv(data, 64, 2)
+            make_psv(val, 16, 3)
+            out = Path(tmp) / "out"
+            result = subprocess.run(
+                [
+                    sys.executable, str(HERE / "train.py"), "--data", str(data), "--val", str(val),
+                    "--out", str(out), "--epochs", "2", "--batch-size", "32", "--lr", "1e-3",
+                    "--lr-decay", "0.5", "--device", "cpu", "--workers", "0",
+                ],  # fmt: skip
+                check=True,
+                cwd=HERE,
+                capture_output=True,
+                text=True,
+            )
+            lines = result.stdout.splitlines()
+            self.assertEqual(len(lines), 2)
+            self.assertIn("lr 1.00e-03", lines[0])
+            self.assertIn("lr 5.00e-04", lines[1])
+            self.assertTrue((out / "epoch-001.pt").exists())
+            self.assertTrue((out / "epoch-002.pt").exists())
+
+
 class ExportCliTest(unittest.TestCase):
     def test_random_export_matches_random_net(self):
         with tempfile.TemporaryDirectory() as tmp:
