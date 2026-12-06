@@ -1,0 +1,80 @@
+extends SceneTree
+
+
+var _failures := 0
+
+
+func _initialize() -> void:
+	_check_wood_texture()
+	_check_shadow_texture()
+	_check_texture_files()
+
+	print("== board_selftest: %s ==" % ("FAIL (%d)" % _failures if _failures > 0 else "ALL PASS"))
+	quit(1 if _failures > 0 else 0)
+
+
+func _expect(label: String, condition: bool) -> void:
+	if condition:
+		print("PASS: ", label)
+	else:
+		_failures += 1
+		print("FAIL: ", label)
+
+
+func _near(a: Color, b: Color) -> bool:
+	var tolerance := 1.5 / 255.0
+	return absf(a.r - b.r) <= tolerance and absf(a.g - b.g) <= tolerance and absf(a.b - b.b) <= tolerance and absf(a.a - b.a) <= tolerance
+
+
+func _grain_spread(image: Image, vertical_grain: bool) -> float:
+	var worst := 0.0
+	var lines := image.get_height() if vertical_grain else image.get_width()
+	var length := image.get_width() if vertical_grain else image.get_height()
+	for b in range(0, lines, 5):
+		var lo := 1.0
+		var hi := 0.0
+		for a in length:
+			var c := image.get_pixel(a, b) if vertical_grain else image.get_pixel(b, a)
+			lo = minf(lo, c.get_luminance())
+			hi = maxf(hi, c.get_luminance())
+		worst = maxf(worst, (hi - lo) / hi)
+	return worst
+
+
+func _check_wood_texture() -> void:
+	var board := WoodTexture.create_image(Vector2i(675, 675), true)
+	_expect("木目: 盤の画像の大きさは 675×675", board.get_size() == Vector2i(675, 675))
+	_expect("木目: 盤の画像は上から下へのグラデーションで描く", _near(board.get_pixel(0, 0), Color("#ECD9B5")) and _near(board.get_pixel(0, 674), Color("#E5CFA8")))
+	_expect("木目: 盤の画像は木目を横切る向きの明るさの差が 5% 以内", _grain_spread(board, true) <= 0.05)
+	var stand := WoodTexture.create_image(Vector2i(90, 490), false)
+	_expect("木目: 縦の駒台の画像は左から右へのグラデーションで描く", _near(stand.get_pixel(0, 0), Color("#ECD9B5")) and _near(stand.get_pixel(89, 10), Color("#E5CFA8")))
+	_expect("木目: 縦の駒台の画像も木目を横切る向きの明るさの差が 5% 以内", _grain_spread(stand, false) <= 0.05)
+
+
+func _check_shadow_texture() -> void:
+	var source := Image.create(4, 4, false, Image.FORMAT_RGBA8)
+	source.fill(Color.WHITE)
+	var shadow := ShadowTexture.create_image(source, 8, 1, 1)
+	var total := 0.0
+	for y in shadow.get_height():
+		for x in shadow.get_width():
+			total += shadow.get_pixel(x, y).a
+	_expect("駒の影: 画像の大きさは元の画像の各辺に余白を足したもの", shadow.get_size() == Vector2i(20, 20))
+	_expect("駒の影: ぼかしてもアルファの合計は元のまま", absf(total - 16.0) < 0.5)
+	_expect("駒の影: 元の形の外までぼかす", shadow.get_pixel(7, 10).a > 0.0 and shadow.get_pixel(0, 0).a == 0.0)
+	_expect("駒の影: 色は白", _near(Color(shadow.get_pixel(10, 10), 1.0), Color.WHITE))
+
+
+func _check_texture_files() -> void:
+	_expect_texture_size("画像のファイル: 盤の木目の大きさは 675×675", "res://assets/images/wood_board.png", Vector2(675, 675))
+	_expect_texture_size("画像のファイル: 縦の駒台の木目の大きさは 90×490", "res://assets/images/wood_stand.png", Vector2(90, 490))
+	_expect_texture_size("画像のファイル: 横の駒台の木目の大きさは 630×70", "res://assets/images/wood_stand_wide.png", Vector2(630, 70))
+	_expect_texture_size("画像のファイル: 駒の影の大きさは 304×304", "res://assets/images/piece_shadow.png", Vector2(304, 304))
+
+
+func _expect_texture_size(label: String, path: String, size: Vector2) -> void:
+	if not ResourceLoader.exists(path):
+		_expect(label, false)
+		return
+	var texture: Texture2D = load(path)
+	_expect(label, texture.get_size() == size)

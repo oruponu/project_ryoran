@@ -47,6 +47,7 @@ main() {
 	run_godot_test hint_selftest || exit 1
 	run_godot_test engine_worker_selftest || exit 1
 	run_godot_test referee_selftest || exit 1
+	run_godot_test board_selftest || exit 1
 	run_godot_test board_view_selftest || exit 1
 	run_godot_test history_selftest || exit 1
 	run_godot_test ui_selftest || exit 1
