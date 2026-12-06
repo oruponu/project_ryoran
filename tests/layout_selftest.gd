@@ -15,6 +15,7 @@ func _initialize() -> void:
 	root.add_child(main)
 	await process_frame
 
+	main.layout.apply(false, Vector2(1600, 900))
 	var layout_script: GDScript = load("res://scripts/main/main_layout.gd")
 	_check_static(layout_script)
 	_check_landscape(main)
@@ -27,6 +28,7 @@ func _initialize() -> void:
 	_check_button_heights(main, 80.0)
 	_check_portrait_visibility(main)
 	_check_history(main)
+	_check_wide(main, snapshot)
 	_check_restore(main, snapshot)
 
 	main.queue_free()
@@ -51,6 +53,8 @@ func _check_static(layout_script: GDScript) -> void:
 	_expect("見える範囲: 縦長の機種では高さが伸びる", layout_script.visible_size_for(Vector2(390, 844)).is_equal_approx(Vector2(720, 844 * 720 / 390.0)))
 	_expect("見える範囲: 高さが削られると幅が伸びる", layout_script.visible_size_for(Vector2(390, 660)).is_equal_approx(Vector2(390 * 1280 / 660.0, 1280)))
 	_expect("見える範囲: 横は 1600×900", layout_script.visible_size_for(Vector2(1920, 1080)) == Vector2(1600, 900))
+	_expect("見える範囲: 21:9 の画面では幅が伸びる", layout_script.visible_size_for(Vector2(2560, 1080)).is_equal_approx(Vector2(2560 * 900 / 1080.0, 900)))
+	_expect("見える範囲: 4:3 の画面では高さが伸びる", layout_script.visible_size_for(Vector2(1024, 768)).is_equal_approx(Vector2(1600, 1200)))
 
 
 func _snapshot(main: Node2D) -> Dictionary:
@@ -179,6 +183,21 @@ func _check_restore(main: Node2D, snapshot: Dictionary) -> void:
 	_expect("横に戻す: 横では棋譜を閉じる操作を無視する", main.move_history_panel.visible)
 
 
+func _check_wide(main: Node2D, snapshot: Dictionary) -> void:
+	for size: Vector2 in [Vector2(2100, 900), Vector2(1600, 1200)]:
+		main.layout.apply(false, size)
+		var offset := (size - Vector2(1600, 900)) / 2.0
+		var now := _snapshot(main)
+		for key in ["board", "sente_stand", "gote_stand", "history_position", "buttons_position", "win_rate_bar", "sente_card", "gote_card"]:
+			_expect("%s: %s を 1600×900 の配置ごと中央に寄せる" % [size, key], now[key] == snapshot[key] + offset)
+		_expect("%s: 背景が画面を覆う" % size, main.background._tatami.size == size and main.background._light.size == size)
+		_expect("%s: 光の中心は盤の中心" % size, _light_center(main).is_equal_approx(_board_center(main)))
+		var event := InputEventMouseButton.new()
+		event.position = main.board.position + Vector2(35 + 70 * 2, 35 + 70 * 6)
+		_expect("%s: 盤のマスの中心のクリックをそのマスとして受け取る" % size, main._tap_coord(event) == Vector2i(2, 6))
+		_expect("%s: ボタンを押せる範囲も中央に寄る" % size, main.button_container.get_global_rect().position == Vector2(75, 330) + offset)
+
+
 func _board_center(main: Node2D) -> Vector2:
 	return main.board.position + Vector2(315, 315)
 
@@ -222,3 +241,4 @@ func _check_landscape(main: Node2D) -> void:
 	_expect("横: 札の大きさは 225×80", gote_card.size == Vector2(225, 80) and sente_card.size == Vector2(225, 80))
 	_expect("横: 後手の札と後手の駒台が重ならない", not gote_card.intersects(Rect2(main.gote_piece_stand.position, main.gote_piece_stand.get_stand_size())))
 	_expect("横: 直前の指し手を隠す", not main.last_move_panel.visible)
+	_expect("横: 16:9 でない画面では見える範囲を広げる", root.content_scale_aspect == Window.CONTENT_SCALE_ASPECT_EXPAND)

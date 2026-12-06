@@ -93,11 +93,10 @@ static func is_portrait(window_size: Vector2) -> bool:
 
 
 static func visible_size_for(window_size: Vector2) -> Vector2:
-	if not is_portrait(window_size):
-		return LANDSCAPE_SIZE
-
-	var ratio := minf(window_size.x / PORTRAIT_SIZE.x, window_size.y / PORTRAIT_SIZE.y)
-	return window_size / ratio
+	var base := PORTRAIT_SIZE if is_portrait(window_size) else LANDSCAPE_SIZE
+	if window_size.x * base.y < window_size.y * base.x:
+		return Vector2(base.x, window_size.y * base.x / window_size.x)
+	return Vector2(window_size.x * base.y / window_size.y, base.y)
 
 
 func update() -> void:
@@ -108,12 +107,8 @@ func update() -> void:
 	_last_window_size = window_size
 
 	var portrait := is_portrait(Vector2(window_size))
-	if portrait:
-		window.content_scale_size = Vector2i(PORTRAIT_SIZE)
-		window.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_EXPAND
-	else:
-		window.content_scale_size = Vector2i(LANDSCAPE_SIZE)
-		window.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_KEEP
+	window.content_scale_size = Vector2i(PORTRAIT_SIZE if portrait else LANDSCAPE_SIZE)
+	window.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_EXPAND
 	apply(portrait, visible_size_for(Vector2(window_size)))
 
 
@@ -134,7 +129,7 @@ func apply(portrait: bool, visible_size: Vector2) -> void:
 	if portrait:
 		_apply_portrait(visible_size)
 	else:
-		_apply_landscape()
+		_apply_landscape(visible_size)
 	_background.fit(visible_size, _board.position + Vector2.ONE * GameConfig.GRID_SIZE * GameConfig.BOARD_COLS / 2.0)
 
 	if changed:
@@ -199,17 +194,18 @@ func _apply_portrait(visible_size: Vector2) -> void:
 	_move_history_panel.z_index = OVERLAY_Z_INDEX + 1
 
 
-func _apply_landscape() -> void:
-	_board.position = _landscape.board
-	_sente_stand.position = _landscape.sente_stand
-	_gote_stand.position = _landscape.gote_stand
-	_win_rate_bar.position = _landscape.win_rate_bar
-	_button_container.position = _landscape.buttons_position
+func _apply_landscape(visible_size: Vector2) -> void:
+	var offset := ((visible_size - LANDSCAPE_SIZE) / 2.0).round()
+	_board.position = _landscape.board + offset
+	_sente_stand.position = _landscape.sente_stand + offset
+	_gote_stand.position = _landscape.gote_stand + offset
+	_win_rate_bar.position = _landscape.win_rate_bar + offset
+	_button_container.position = _landscape.buttons_position + offset
 	_button_container.size = _landscape.buttons_size
-	_sente_turn_card.position = _landscape.sente_card_position
+	_sente_turn_card.position = _landscape.sente_card_position + offset
 	_sente_turn_card.size = _landscape.card_size
-	_gote_turn_card.position = _landscape.gote_card_position
+	_gote_turn_card.position = _landscape.gote_card_position + offset
 	_gote_turn_card.size = _landscape.card_size
-	_move_history_panel.position = _landscape.history_position
+	_move_history_panel.position = _landscape.history_position + offset
 	_move_history_panel.size = _landscape.history_size
 	_move_history_panel.z_index = 0
