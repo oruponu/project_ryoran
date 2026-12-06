@@ -9,7 +9,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: deploy
+  group: deploy-${{ github.ref }}
   cancel-in-progress: false
 
 env:
@@ -105,6 +105,10 @@ jobs:
       - name: Check tip
         id: tip
         run: |
+          if [ "$GITHUB_REF" != refs/heads/main ]; then
+            echo "$GITHUB_REF is not main; skipping deploy"
+            exit 0
+          fi
           git fetch --depth=1 origin "$GITHUB_REF"
           if [ "$(git rev-parse FETCH_HEAD)" = "$GITHUB_SHA" ]; then
             echo "latest=true" >> "$GITHUB_OUTPUT"
