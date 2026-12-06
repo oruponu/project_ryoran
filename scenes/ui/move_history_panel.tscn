@@ -23,4 +23,5 @@ grow_vertical = 2
 
 [node name="HistoryList" type="VBoxContainer" parent="HistoryScroll" unique_id=1048915968]
 layout_mode = 2
+size_flags_horizontal = 3
 theme_override_constants/separation = 8

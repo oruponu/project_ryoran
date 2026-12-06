@@ -12,7 +12,7 @@ func _initialize() -> void:
 	await process_frame
 
 	_check_last_entry(main)
-	_check_rows(main)
+	await _check_rows(main)
 	await _check_scroll(main)
 
 	main.queue_free()
@@ -64,9 +64,21 @@ func _check_rows(main: Node2D) -> void:
 	panel.add_move(1, _make_record(main), null)
 	panel.add_move(2, _make_record(main), null)
 	var rows := panel.history_list.get_children()
+	_expect("棋譜: 最終行を今の手にする", rows[-1].theme_type_variation == &"HistoryRowCurrent")
+	_expect("棋譜: 最終行より前の行は今の手にしない", rows[0].theme_type_variation == &"HistoryRow" and rows[-2].theme_type_variation == &"HistoryRow")
 	_expect("棋譜: 手数を補助の文字で表示する", rows[-1].find_children("*", "Label", true, false)[0].theme_type_variation == &"SubLabel")
+	await process_frame
+	_expect("棋譜: 行を罫の内側の幅いっぱいに広げる", is_equal_approx(rows[-1].size.x, panel.history_scroll.size.x))
+	panel.remove_last_move()
+	_expect("棋譜: 最終行を削除すると前の行が今の手になる", panel.history_list.get_children()[-1].theme_type_variation == &"HistoryRowCurrent")
 	_expect("棋譜: テーマを割り当てる", panel.theme != null)
 	panel.remove_last_move()
+
+	panel.add_move(123, _make_record(main), null)
+	var longest: Control = panel.history_list.get_children()[-1]
+	longest.get_child(0).get_child(1).text = "▲同　成銀"
+	var scroll_bar_width := panel.history_scroll.get_v_scroll_bar().get_combined_minimum_size().x
+	_expect("棋譜: 最も長い行も縦のスクロールバーを除いた幅に収まる", longest.get_combined_minimum_size().x <= panel.history_scroll.size.x - scroll_bar_width)
 	panel.remove_last_move()
 
 

@@ -8,7 +8,7 @@ signal entries_changed
 
 const FONT_SIZE = 24
 const MOVE_COUNT_WIDTH = 50
-const ROW_SEPARATION = 16
+const ROW_SEPARATION = 8
 
 
 @onready var history_scroll: ScrollContainer = $HistoryScroll
@@ -41,9 +41,10 @@ func add_move(move_count: int, record: MoveRecord, prev_record: MoveRecord) -> v
 func remove_last_move() -> void:
 	var count := history_list.get_child_count()
 	if count > 0:
-		var last_row_container := history_list.get_child(count - 1)
-		history_list.remove_child(last_row_container)
-		last_row_container.queue_free()
+		var last_row := history_list.get_child(count - 1)
+		history_list.remove_child(last_row)
+		last_row.queue_free()
+		_mark_current()
 		entries_changed.emit()
 
 
@@ -82,11 +83,21 @@ func _append_entry_row(move_count: int, move_text: String, summary: String) -> v
 	row_container.add_theme_constant_override("separation", ROW_SEPARATION)
 	row_container.add_child(move_count_label)
 	row_container.add_child(move_text_label)
-	row_container.set_meta("summary", summary)
 
-	history_list.add_child(row_container)
+	var row := PanelContainer.new()
+	row.add_child(row_container)
+	row.set_meta("summary", summary)
+
+	history_list.add_child(row)
+	_mark_current()
 	entries_changed.emit()
 	scroll_to_latest()
+
+
+func _mark_current() -> void:
+	var rows := history_list.get_children()
+	for i in rows.size():
+		rows[i].theme_type_variation = &"HistoryRowCurrent" if i == rows.size() - 1 else &"HistoryRow"
 
 
 func _format_move_notation(record: MoveRecord, prev_record: MoveRecord) -> String:
