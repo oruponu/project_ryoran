@@ -4,8 +4,6 @@ extends Node
 const GRID_SIZE = 70
 const BOARD_COLS = 9
 const BOARD_ROWS = 9
-const BOARD_COLOR = Color(0.85, 0.7, 0.4)
-const LINE_COLOR = Color(0.0, 0.0, 0.0)
 const ROW_LABELS: Array[String] = ["一", "二", "三", "四", "五", "六", "七", "八", "九"]
 const COL_LABELS: Array[String] = ["９", "８", "７", "６", "５", "４", "３", "２", "１"]
 const SENNICHITE_COUNT = 4

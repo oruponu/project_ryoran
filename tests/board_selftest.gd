@@ -82,5 +82,13 @@ func _expect_texture_size(label: String, path: String, size: Vector2) -> void:
 
 
 func _check_surfaces() -> void:
+	var stand: PieceStand = load("res://scenes/piece_stand/piece_stand.tscn").instantiate()
+	root.add_child(stand)
 	_expect("盤: 天面に盤の木目の画像を貼る", Board.SURFACE_TEXTURE.get_size() == Vector2(675, 675))
 	_expect("盤: 星は 3 本目と 6 本目の線の交点の 4 か所", Board.STAR_POINTS == [Vector2(210, 210), Vector2(420, 210), Vector2(210, 420), Vector2(420, 420)])
+	_expect("駒台: 縦並びでは天面に縦の駒台の木目を貼る", stand.surface_texture() == PieceStand.SURFACE_TEXTURE)
+	stand.set_horizontal(true)
+	_expect("駒台: 横並びにすると天面を横の駒台の木目に替える", stand.surface_texture() == PieceStand.WIDE_SURFACE_TEXTURE)
+	stand.set_horizontal(false)
+	_expect("駒台: 縦並びに戻すと天面を縦の駒台の木目に戻す", stand.surface_texture() == PieceStand.SURFACE_TEXTURE)
+	stand.queue_free()

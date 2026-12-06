@@ -18,6 +18,12 @@ const DISPLAY_ORDER: Array[PieceState.Type] = [
 const COUNT_LABEL_SPACE = 20
 const COUNT_LABEL_OFFSET = Vector2(35, 0)
 const COUNT_LABEL_FONT_SIZE = 24
+const SURFACE_TEXTURE: Texture2D = preload("res://assets/images/wood_stand.png")
+const WIDE_SURFACE_TEXTURE: Texture2D = preload("res://assets/images/wood_stand_wide.png")
+const EDGE_HEIGHT = 7.0
+const SHADOW_COLOR = Color("3e301633")
+const SHADOW_SIZE = 11
+const SHADOW_OFFSET = Vector2(0, 9)
 
 
 var is_horizontal: bool = false
@@ -30,9 +36,16 @@ func _ready() -> void:
 
 
 func _draw() -> void:
-	var rect := Rect2(Vector2.ZERO, get_stand_size())
-	draw_rect(rect, GameConfig.BOARD_COLOR)
-	draw_rect(rect, GameConfig.LINE_COLOR, false, 2.0)
+	var surface := Rect2(Vector2.ZERO, get_stand_size())
+	draw_style_box(
+		Board.edge_style(Board.EDGE_COLOR, SHADOW_COLOR, SHADOW_SIZE, SHADOW_OFFSET),
+		surface.grow_side(SIDE_TOP, -EDGE_HEIGHT).grow_side(SIDE_BOTTOM, EDGE_HEIGHT)
+	)
+	draw_texture_rect(surface_texture(), surface, false)
+
+
+func surface_texture() -> Texture2D:
+	return WIDE_SURFACE_TEXTURE if is_horizontal else SURFACE_TEXTURE
 
 
 func get_stand_size() -> Vector2:
