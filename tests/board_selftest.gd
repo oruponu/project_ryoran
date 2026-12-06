@@ -8,6 +8,7 @@ func _initialize() -> void:
 	_check_wood_texture()
 	_check_shadow_texture()
 	_check_texture_files()
+	_check_surfaces()
 
 	print("== board_selftest: %s ==" % ("FAIL (%d)" % _failures if _failures > 0 else "ALL PASS"))
 	quit(1 if _failures > 0 else 0)
@@ -78,3 +79,8 @@ func _expect_texture_size(label: String, path: String, size: Vector2) -> void:
 		return
 	var texture: Texture2D = load(path)
 	_expect(label, texture.get_size() == size)
+
+
+func _check_surfaces() -> void:
+	_expect("盤: 天面に盤の木目の画像を貼る", Board.SURFACE_TEXTURE.get_size() == Vector2(675, 675))
+	_expect("盤: 星は 3 本目と 6 本目の線の交点の 4 か所", Board.STAR_POINTS == [Vector2(210, 210), Vector2(420, 210), Vector2(210, 420), Vector2(420, 420)])

@@ -6,7 +6,20 @@ extends Node2D
 @export var piece_scene: PackedScene
 
 
-const TEXT_COLOR = Color(0.0, 0.0, 0.0)
+const SURFACE_TEXTURE: Texture2D = preload("res://assets/images/wood_board.png")
+const STAR_POINTS: Array[Vector2] = [Vector2(210, 210), Vector2(420, 210), Vector2(210, 420), Vector2(420, 420)]
+const TEXT_COLOR = WaTheme.SUMI
+const LINE_COLOR = Color("3a2410b8")
+const LINE_WIDTH = 2.0
+const STAR_COLOR = Color("2a1808")
+const STAR_RADIUS = 4.0
+const EDGE_COLOR = Color("ac7b3e")
+const EDGE_BOTTOM_COLOR = Color("855a26")
+const EDGE_HEIGHT = 12.0
+const EDGE_BOTTOM_HEIGHT = 4.0
+const GROUND_SHADOW_COLOR = Color("3e301645")
+const GROUND_SHADOW_SIZE = 20
+const GROUND_SHADOW_OFFSET = Vector2(0, 14)
 const GUIDE_COLOR = Color(0.0, 0.7, 1.0, 0.4)
 const LAST_MOVE_COLOR = Color(1.0, 0.4, 0.0, 0.2)
 const SELECTION_COLOR = Color(1.0, 0.55, 0.0)
@@ -28,24 +41,40 @@ func _ready() -> void:
 func _draw() -> void:
 	var board_width := GameConfig.GRID_SIZE * GameConfig.BOARD_COLS
 	var board_height := GameConfig.GRID_SIZE * GameConfig.BOARD_ROWS
-	var background_rect := Rect2(
+	var surface := Rect2(
 		Vector2(-MARGIN, -MARGIN),
 		Vector2(board_width + MARGIN * 2, board_height + MARGIN * 2)
 	)
-	draw_rect(background_rect, GameConfig.BOARD_COLOR)
-	draw_rect(background_rect, GameConfig.LINE_COLOR, false, 2.0)
+	draw_style_box(
+		edge_style(EDGE_BOTTOM_COLOR, GROUND_SHADOW_COLOR, GROUND_SHADOW_SIZE, GROUND_SHADOW_OFFSET),
+		surface.grow_side(SIDE_TOP, -(EDGE_HEIGHT + EDGE_BOTTOM_HEIGHT)).grow_side(SIDE_BOTTOM, EDGE_HEIGHT + EDGE_BOTTOM_HEIGHT)
+	)
+	draw_rect(surface.grow_side(SIDE_TOP, -EDGE_HEIGHT).grow_side(SIDE_BOTTOM, EDGE_HEIGHT), EDGE_COLOR)
+	draw_texture_rect(SURFACE_TEXTURE, surface, false)
 
 	for col in range(GameConfig.BOARD_COLS + 1):
 		var start_pos := Vector2(col * GameConfig.GRID_SIZE, 0)
-		var end_pos := Vector2(col * GameConfig.GRID_SIZE, GameConfig.BOARD_ROWS * GameConfig.GRID_SIZE)
-		draw_line(start_pos, end_pos, GameConfig.LINE_COLOR, 2.0)
+		var end_pos := Vector2(col * GameConfig.GRID_SIZE, board_height)
+		draw_line(start_pos, end_pos, LINE_COLOR, LINE_WIDTH)
 
 	for row in range(GameConfig.BOARD_ROWS + 1):
 		var start_pos := Vector2(0, row * GameConfig.GRID_SIZE)
-		var end_pos := Vector2(GameConfig.BOARD_COLS * GameConfig.GRID_SIZE, row * GameConfig.GRID_SIZE)
-		draw_line(start_pos, end_pos, GameConfig.LINE_COLOR, 2.0)
+		var end_pos := Vector2(board_width, row * GameConfig.GRID_SIZE)
+		draw_line(start_pos, end_pos, LINE_COLOR, LINE_WIDTH)
+
+	for point in STAR_POINTS:
+		draw_circle(point, STAR_RADIUS, STAR_COLOR)
 
 	_draw_coordinates()
+
+
+static func edge_style(color: Color, shadow_color: Color, shadow_size: int, shadow_offset: Vector2) -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = color
+	style.shadow_color = shadow_color
+	style.shadow_size = shadow_size
+	style.shadow_offset = shadow_offset
+	return style
 
 
 func _draw_coordinates() -> void:
