@@ -85,6 +85,7 @@ func _append_entry_row(move_count: int, move_text: String, summary: String) -> v
 	row_container.add_child(move_text_label)
 
 	var row := PanelContainer.new()
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(row_container)
 	row.set_meta("summary", summary)
 

@@ -66,6 +66,7 @@ func _check_rows(main: Node2D) -> void:
 	var rows := panel.history_list.get_children()
 	_expect("棋譜: 最終行を今の手にする", rows[-1].theme_type_variation == &"HistoryRowCurrent")
 	_expect("棋譜: 最終行より前の行は今の手にしない", rows[0].theme_type_variation == &"HistoryRow" and rows[-2].theme_type_variation == &"HistoryRow")
+	_expect("棋譜: 行は入力を受けずにスクロールに渡す", rows[-1].mouse_filter == Control.MOUSE_FILTER_IGNORE)
 	_expect("棋譜: 手数を補助の文字で表示する", rows[-1].find_children("*", "Label", true, false)[0].theme_type_variation == &"SubLabel")
 	await process_frame
 	_expect("棋譜: 行を罫の内側の幅いっぱいに広げる", is_equal_approx(rows[-1].size.x, panel.history_scroll.size.x))
