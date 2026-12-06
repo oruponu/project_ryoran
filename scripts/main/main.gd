@@ -12,7 +12,8 @@ extends Node2D
 @onready var button_container: HBoxContainer = $HBoxContainer
 @onready var history_button: Button = $HBoxContainer/HistoryButton
 @onready var history_backdrop: ColorRect = $HistoryBackdrop
-@onready var turn_label: Label = $CanvasLayer/TurnLabel
+@onready var sente_turn_card: TurnCard = $SenteTurnCard
+@onready var gote_turn_card: TurnCard = $GoteTurnCard
 @onready var check_label: CheckLabel = $CanvasLayer/CheckLabel
 @onready var last_move_label: Label = $CanvasLayer/LastMoveLabel
 @onready var win_rate_bar: WinRateBar = $WinRateBar
@@ -95,6 +96,8 @@ func _apply_theme() -> void:
 	common_dialog.overlay.theme = theme
 	move_history_panel.theme = theme
 	win_rate_bar.theme = theme
+	sente_turn_card.theme = theme
+	gote_turn_card.theme = theme
 
 
 func _on_history_entries_changed() -> void:
@@ -418,6 +421,7 @@ func _end_game(ending: GameEnding.Type, is_sente_win: bool) -> void:
 	check_label.cancel_animation()
 	await game_dialogs.show_result(game_state.move_count, ending, is_sente_win)
 	is_game_active = false
+	_update_turn_display()
 
 	_update_button_states()
 
@@ -515,8 +519,9 @@ func _hint_from_position(move: Dictionary) -> Variant:
 
 
 func _update_turn_display() -> void:
-	var turn_text := "後手番" if game_state.is_gote_turn() else "先手番"
-	turn_label.text = turn_text
+	var is_gote_turn := game_state.is_gote_turn()
+	sente_turn_card.set_active(is_game_active and not is_gote_turn)
+	gote_turn_card.set_active(is_game_active and is_gote_turn)
 
 
 func _is_ai_turn() -> bool:

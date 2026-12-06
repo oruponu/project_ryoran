@@ -100,6 +100,7 @@ func _check_save_and_restore() -> void:
 	_expect("再開: 棋譜を戻す", restored.move_history_panel.last_entry_text() == panel_text)
 	_expect("再開: 最終手のハイライトを表示する", restored.board._last_move_rect != null)
 	_expect("再開: 自分の手番なら AI は考えない", not restored.is_ai_thinking)
+	_expect("再開: 自分の手番なら先手の札だけにハイライトを描く", restored.sente_turn_card.is_active and not restored.gote_turn_card.is_active)
 	_expect("再開: 待ったを押せる", not restored.undo_button.disabled)
 
 	restored._undo_to_player_turn()
@@ -128,6 +129,7 @@ func _check_restore_with_hand() -> void:
 		_expect("再開: 持ち駒を駒台に表示する", hand_piece.get_parent() == main.sente_piece_stand and hand_piece.visible)
 	_expect("再開: 成った駒の文字を戻す", main.board_view._node_for(bishop).label.text == "馬")
 	_expect("再開: AI の手番なら AI が考え始める", main.is_ai_thinking)
+	_expect("再開: AI の手番なら後手の札だけに「考え中…」を表示する", main.gote_turn_card.is_active and main.gote_turn_card.status_label.text == "考え中…" and not main.sente_turn_card.is_active)
 	await _finish_main(main)
 
 
@@ -161,6 +163,7 @@ func _check_restore_after_undoing_resignation() -> void:
 	await process_frame
 	_expect("保存: 前提として投了した結果を保存している", not _read_save().get("ending", {}).is_empty())
 	main._undo_to_player_turn()
+	_expect("待った: 投了したあとに待ったをしたら先手の札にハイライトを戻す", main.sente_turn_card.is_active)
 	_expect("保存: 投了したあとに待ったをしたら終局の結果を保存から除く", _read_save().get("ending", {"x": 1}).is_empty() and _read_save().get("moves", []).size() == 2)
 	await _finish_main(main)
 
@@ -205,6 +208,7 @@ func _check_restore_while_mated() -> void:
 	_expect("再開: 詰まされた局面なら投了するかを聞き直す", main.common_dialog.visible and main.common_dialog.message_label.text.contains("詰まされました"))
 	_expect("再開: 聞き直しでは「投了する」を朱の木札にする", main.common_dialog.yes_button.theme_type_variation == &"DangerButton")
 	_expect("再開: ダイアログにテーマを割り当てる", main.common_dialog.overlay.theme != null)
+	_expect("再開: 聞き直しの間は先手の札のハイライトを残す", main.sente_turn_card.is_active)
 
 	main.common_dialog._on_no_pressed()
 	await process_frame
@@ -218,5 +222,6 @@ func _check_restore_while_mated() -> void:
 	main.common_dialog._on_yes_pressed()
 	await process_frame
 	_expect("再開: 聞き直しで投了を選ぶと終局する", not main.is_game_active)
+	_expect("再開: 聞き直しで投了を選ぶと両方の札からハイライトと 2 行目を消す", not main.sente_turn_card.is_active and not main.gote_turn_card.is_active and not main.sente_turn_card.status_label.visible and not main.gote_turn_card.status_label.visible)
 	_expect("保存: 聞き直しで投了した結果を保存する", _read_save().get("ending", {}).get("is_sente_win", true) == false)
 	await _finish_main(main)

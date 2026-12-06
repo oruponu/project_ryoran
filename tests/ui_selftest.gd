@@ -9,6 +9,7 @@ func _initialize() -> void:
 	_check_theme()
 	await _check_dialog()
 	await _check_win_rate_bar()
+	await _check_turn_card()
 
 	print("== ui_selftest: %s ==" % ("FAIL (%d)" % _failures if _failures > 0 else "ALL PASS"))
 	quit(1 if _failures > 0 else 0)
@@ -50,6 +51,7 @@ func _check_theme_images() -> void:
 func _check_theme() -> void:
 	var theme := WaTheme.create()
 	_expect("テーマ: 朱の木札は Button の変種", theme.get_type_variation_base(&"DangerButton") == &"Button")
+	_expect("テーマ: 手番の札は PanelContainer の変種", theme.get_type_variation_base(&"TurnCard") == &"PanelContainer")
 	_expect("テーマ: 書体は設定しない", not theme.has_default_font())
 	var normal: StyleBoxTexture = theme.get_stylebox(&"normal", &"Button")
 	var disabled: StyleBoxTexture = theme.get_stylebox(&"disabled", &"Button")
@@ -103,4 +105,40 @@ func _check_win_rate_bar() -> void:
 	_expect("勝率バー: テーマを割り当てる", bar.theme != null)
 
 	main.queue_free()
+	await process_frame
+
+
+func _check_turn_card() -> void:
+	var card_script: GDScript = load("res://scripts/ui/turn_card.gd")
+	var theme := WaTheme.create()
+
+	var sente = card_script.new()
+	sente.is_gote = false
+	sente.theme = theme
+	root.add_child(sente)
+	await process_frame
+	_expect("手番の札: 先手の印は「先」で名前は「あなた」", sente.seal_label.text == "先" and sente.name_label.text == "あなた")
+	sente.set_active(true)
+	_expect("手番の札: 先手の手番では「あなたの番」を表示する", sente.status_label.visible and sente.status_label.text == "あなたの番")
+	var inset := Vector2(10, 10)
+	_expect("手番の札: 手番になると罫の 1px 内側に棋譜の今の手と同じハイライトを描く", sente.is_active and sente.highlight_rect() == Rect2(inset, sente.size - inset * 2.0))
+	_expect("手番の札: 2 行目を出しても高さ 80px に収まる", sente.get_combined_minimum_size().y <= 80.0)
+	_expect("手番の札: 2 行目を出しても縦長の画面の幅 190px に収まる", sente.get_combined_minimum_size().x <= 190.0)
+	var seal: Control = sente.seal_label.get_parent()
+	var line_right: float = sente.highlight_rect().position.x + 4.0
+	_expect("手番の札: 朱の線と印の間を 12px 空ける", is_equal_approx(seal.get_global_rect().position.x - sente.get_global_rect().position.x - line_right, 12.0))
+	sente.set_active(false)
+	_expect("手番の札: 手番でなくなると 2 行目を隠してハイライトを消す", not sente.is_active and not sente.status_label.visible)
+
+	var gote = card_script.new()
+	gote.is_gote = true
+	gote.theme = theme
+	root.add_child(gote)
+	await process_frame
+	_expect("手番の札: 後手の印は「後」で名前は「AI」", gote.seal_label.text == "後" and gote.name_label.text == "AI")
+	gote.set_active(true)
+	_expect("手番の札: AI の手番では「考え中…」を表示する", gote.status_label.visible and gote.status_label.text == "考え中…")
+
+	sente.queue_free()
+	gote.queue_free()
 	await process_frame

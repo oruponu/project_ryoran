@@ -7,17 +7,18 @@
 [ext_resource type="PackedScene" uid="uid://05d8ivxdfet5" path="res://scenes/piece_stand/piece_stand.tscn" id="4_1bvp3"]
 [ext_resource type="Script" uid="uid://dynaos3fx5qx7" path="res://scripts/ui/check_label.gd" id="4_lquwl"]
 [ext_resource type="PackedScene" uid="uid://v4mqg4kxgku2" path="res://scenes/ui/move_history_panel.tscn" id="5_272bh"]
+[ext_resource type="Script" uid="uid://mepjwlykjx1s" path="res://scripts/ui/turn_card.gd" id="5_ouso4"]
 [ext_resource type="PackedScene" uid="uid://be222qmjtk0ub" path="res://scenes/ui/win_rate_bar.tscn" id="7_b1x3f"]
 [ext_resource type="Script" uid="uid://ds7fxclfo6jh0" path="res://scripts/audio/game_audio_player.gd" id="8_yyfjg"]
 [ext_resource type="Script" uid="uid://cud10ascx1e23" path="res://scripts/game/engine_worker.gd" id="10_a8run"]
-
-[sub_resource type="LabelSettings" id="LabelSettings_1bvp3"]
-font_size = 24
 
 [sub_resource type="LabelSettings" id="LabelSettings_lquwl"]
 font_size = 128
 font_color = Color(1, 0.2, 0.2, 1)
 outline_size = 32
+
+[sub_resource type="LabelSettings" id="LabelSettings_1bvp3"]
+font_size = 24
 
 [node name="Main" type="Node2D" unique_id=1752977430]
 script = ExtResource("1_7mycd")
@@ -32,6 +33,23 @@ position = Vector2(1162.5, 297.5)
 [node name="GotePieceStand" parent="." unique_id=499889402 instance=ExtResource("4_1bvp3")]
 position = Vector2(347.5, 112.5)
 is_gote = true
+
+[node name="GoteTurnCard" type="PanelContainer" parent="." unique_id=11973371]
+offset_left = 75.0
+offset_top = 112.5
+offset_right = 300.0
+offset_bottom = 192.5
+script = ExtResource("5_ouso4")
+is_gote = true
+metadata/_custom_type_script = "uid://mepjwlykjx1s"
+
+[node name="SenteTurnCard" type="PanelContainer" parent="." unique_id=658296064]
+offset_left = 75.0
+offset_top = 707.5
+offset_right = 300.0
+offset_bottom = 787.5
+script = ExtResource("5_ouso4")
+metadata/_custom_type_script = "uid://mepjwlykjx1s"
 
 [node name="MoveHistoryPanel" parent="." unique_id=1301858096 instance=ExtResource("5_272bh")]
 offset_left = 1300.0
@@ -79,20 +97,6 @@ theme_override_font_sizes/font_size = 32
 text = "棋譜"
 
 [node name="CanvasLayer" type="CanvasLayer" parent="." unique_id=932890470]
-
-[node name="TurnLabel" type="Label" parent="CanvasLayer" unique_id=352551934]
-anchors_preset = 5
-anchor_left = 0.5
-anchor_right = 0.5
-offset_left = -36.0
-offset_top = 56.0
-offset_right = 36.0
-offset_bottom = 90.0
-grow_horizontal = 2
-text = "先手番"
-label_settings = SubResource("LabelSettings_1bvp3")
-horizontal_alignment = 1
-vertical_alignment = 1
 
 [node name="CheckLabel" type="Label" parent="CanvasLayer" unique_id=953141097]
 visible = false

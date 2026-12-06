@@ -19,6 +19,7 @@ const FRAME_RULE_WIDTH = 2
 const FRAME_RULE_ALPHA = 0.25
 const FRAME_CORNER_RADIUS = 3.0
 const FRAME_TEXTURE_MARGIN = 10.0
+const TURN_CARD_MARGIN_LEFT = 26.0
 
 const BUTTON_WIDTH = 24
 const BUTTON_HEIGHT = 48
@@ -201,6 +202,12 @@ static func _add_panels(theme: Theme) -> void:
 	var panel := _frame_box(SUMI)
 	_set_card_margins(panel)
 	theme.set_stylebox(&"panel", &"PanelContainer", panel)
+
+	theme.set_type_variation(&"TurnCard", &"PanelContainer")
+	var turn_card := _frame_box(SUMI)
+	_set_card_margins(turn_card)
+	turn_card.content_margin_left = TURN_CARD_MARGIN_LEFT
+	theme.set_stylebox(&"panel", &"TurnCard", turn_card)
 
 	theme.set_type_variation(&"DialogPanel", &"PanelContainer")
 	var dialog := _frame_box(SUMI)
