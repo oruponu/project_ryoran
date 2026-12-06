@@ -18,6 +18,7 @@ func _initialize() -> void:
 
 	await _check_piece_shadow(main)
 	await _check_promoted_text(main)
+	await _check_last_move(main)
 
 	main.queue_free()
 	for i in 10:
@@ -133,3 +134,25 @@ func _check_promoted_text(main: Node2D) -> void:
 	main.game_state.set_promoted(gote.state, true)
 	await gote.play_flip()
 	_expect("駒の文字: 成った駒の文字は臙脂", gote.label.modulate == Color("8f1d21"))
+
+
+func _check_last_move(main: Node2D) -> void:
+	var board: Board = main.board
+	board.update_last_move_highlight(2, 5)
+	_expect("最終手のハイライト: 色は朱の半透明", board._last_move_rect.color == Color("b8322a4d"))
+	_expect("最終手のハイライト: 駒より下に描く", board._last_move_rect.get_index() == 0)
+	_expect("最終手のハイライト: 透明から現れる", board._last_move_rect.modulate.a == 0.0)
+	await create_timer(0.3).timeout
+	_expect("最終手のハイライト: 0.2 秒で現れる", board._last_move_rect.modulate.a == 1.0)
+	await create_timer(0.6).timeout
+	_expect("最終手のハイライト: 現れたあとは明滅しない", board._last_move_rect.modulate.a == 1.0)
+	board.update_last_move_highlight(3, 5)
+	await create_timer(0.1).timeout
+	board.update_last_move_highlight(4, 5)
+	_expect("最終手のハイライト: 現れる途中で次の手を指すと次のマスで透明から現れ直す", board._last_move_rect.position == Vector2(4 * 70, 5 * 70) and board._last_move_rect.modulate.a == 0.0)
+	await create_timer(0.3).timeout
+	_expect("最終手のハイライト: 現れ直したあとも不透明で止まる", board._last_move_rect.modulate.a == 1.0)
+	main.board_view.rebuild()
+	board.update_last_move_highlight(2, 5)
+	_expect("最終手のハイライト: 盤を作り直したあとも駒より下に描く", board._last_move_rect.get_index() == 0)
+	board.clear_overlays()

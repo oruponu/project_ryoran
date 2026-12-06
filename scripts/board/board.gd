@@ -21,7 +21,8 @@ const GROUND_SHADOW_COLOR = Color("3e301645")
 const GROUND_SHADOW_SIZE = 20
 const GROUND_SHADOW_OFFSET = Vector2(0, 14)
 const GUIDE_COLOR = Color(0.0, 0.7, 1.0, 0.4)
-const LAST_MOVE_COLOR = Color(1.0, 0.4, 0.0, 0.2)
+const LAST_MOVE_COLOR = Color("b8322a4d")
+const LAST_MOVE_FADE_SEC = 0.2
 const SELECTION_COLOR = Color(1.0, 0.55, 0.0)
 const SELECTION_WIDTH = 4.0
 const MARGIN = 22.5
@@ -150,18 +151,17 @@ func update_last_move_highlight(col: int, row: int) -> void:
 		_last_move_rect.color = LAST_MOVE_COLOR
 		_last_move_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		add_child(_last_move_rect)
+		move_child(_last_move_rect, 0)
 
 	_last_move_rect.position = Vector2(col * GameConfig.GRID_SIZE, row * GameConfig.GRID_SIZE)
 
 	if _last_move_tween:
 		_last_move_tween.kill()
 
-	_last_move_rect.modulate.a = 1.0
+	_last_move_rect.modulate.a = 0.0
 
 	_last_move_tween = create_tween()
-	_last_move_tween.set_loops()
-	_last_move_tween.tween_property(_last_move_rect, "modulate:a", 0.2, 0.8).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	_last_move_tween.tween_property(_last_move_rect, "modulate:a", 1.0, 0.8).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	_last_move_tween.tween_property(_last_move_rect, "modulate:a", 1.0, LAST_MOVE_FADE_SEC)
 
 
 func clear_last_move_highlight() -> void:
