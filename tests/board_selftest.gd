@@ -7,6 +7,7 @@ var _failures := 0
 func _initialize() -> void:
 	_check_wood_texture()
 	_check_shadow_texture()
+	_check_tatami_texture()
 	_check_texture_files()
 	_check_surfaces()
 	_check_frame_rects()
@@ -85,11 +86,31 @@ func _check_shadow_texture() -> void:
 	_expect("駒の影: 色は白", _near(Color(shadow.get_pixel(10, 10), 1.0), Color.WHITE))
 
 
+func _check_tatami_texture() -> void:
+	var image := TatamiTexture.create_image(Vector2i(256, 256))
+	var base := Color("b3b58a")
+	var dark := Color("2b262214")
+	_expect("畳: 画像の大きさは 256×256", image.get_size() == Vector2i(256, 256))
+	_expect("畳: 目のない行は地色", _near(image.get_pixel(0, 0), base) and _near(image.get_pixel(0, 5), base))
+	_expect("畳: 暗い目は 3 行で中央の行が濃い", _near(image.get_pixel(0, 3), base.blend(dark)) and _near(image.get_pixel(0, 2), base.blend(Color(dark, dark.a / 2.0))) and _near(image.get_pixel(0, 4), image.get_pixel(0, 2)))
+	_expect("畳: 明るい目は 1 行", _near(image.get_pixel(0, 6), base.blend(Color("ffffff0f"))) and _near(image.get_pixel(0, 7), base))
+	var uniform := true
+	for y in image.get_height():
+		for x in image.get_width():
+			if image.get_pixel(x, y) != image.get_pixel(0, y % 8):
+				uniform = false
+	_expect("畳: 横の目は 8px ごとにくり返し横にむらがない", uniform)
+	_expect("畳: 上下に並べても目の間隔が 8px のまま", _near(image.get_pixel(0, 255), image.get_pixel(0, 7)))
+
+
 func _check_texture_files() -> void:
 	_expect_texture_size("画像のファイル: 盤の木目の大きさは 675×675", "res://assets/images/wood_board.png", Vector2(675, 675))
 	_expect_texture_size("画像のファイル: 縦の駒台の木目の大きさは 90×490", "res://assets/images/wood_stand.png", Vector2(90, 490))
 	_expect_texture_size("画像のファイル: 横の駒台の木目の大きさは 630×70", "res://assets/images/wood_stand_wide.png", Vector2(630, 70))
 	_expect_texture_size("画像のファイル: 駒の影の大きさは 304×304", "res://assets/images/piece_shadow.png", Vector2(304, 304))
+	_expect_texture_size("画像のファイル: 畳の大きさは 256×256", "res://assets/images/tatami.png", Vector2(256, 256))
+	var tatami_import := ConfigFile.new()
+	_expect("画像のファイル: 畳は mipmap を作る", tatami_import.load("res://assets/images/tatami.png.import") == OK and tatami_import.get_value("params", "mipmaps/generate", false) == true)
 
 
 func _expect_texture_size(label: String, path: String, size: Vector2) -> void:
