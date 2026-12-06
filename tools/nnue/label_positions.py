@@ -33,7 +33,7 @@ def _label_one(raw):
         _engine = UsiEngine(_config["engine"], _config["options"], _config["timeout_sec"])
         multiprocessing.util.Finalize(None, _engine.close, exitpriority=10)
     try:
-        _engine._send("usinewgame")
+        _engine.new_game()
         result = _engine.go(_board.sfen(), _config["go"])
     except (EngineTimeout, EngineClosed):
         _engine.restart()

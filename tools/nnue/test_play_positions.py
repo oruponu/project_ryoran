@@ -102,6 +102,41 @@ class StartupFailureTest(unittest.TestCase):
         self.check_no_leak("print('usiok', flush=True); input(); print('x', flush=True)")
 
 
+COUNTING_ENGINE = """
+import sys
+count = 0
+for line in sys.stdin:
+    line = line.strip()
+    if line == "usi":
+        print("usiok", flush=True)
+    elif line == "isready":
+        print("readyok", flush=True)
+    elif line == "usinewgame":
+        count += 1
+    elif line.startswith("go"):
+        print(f"info score cp {count} pv 7g7f", flush=True)
+        print("bestmove 7g7f", flush=True)
+    elif line == "quit":
+        break
+"""
+
+
+class NewGameTest(unittest.TestCase):
+    def test_new_game_sends_usinewgame(self):
+        real_popen = subprocess.Popen
+
+        def fake_popen(args, **kwargs):
+            return real_popen([sys.executable, "-c", COUNTING_ENGINE], **{**kwargs, "cwd": None})
+
+        with mock.patch.object(subprocess, "Popen", fake_popen):
+            with UsiEngine("fake", {}, 10) as engine:
+                sfen = cshogi.Board().sfen()
+                self.assertEqual(engine.go(sfen, GO).score_cp, 1)
+                engine.new_game()
+                engine.new_game()
+                self.assertEqual(engine.go(sfen, GO).score_cp, 3)
+
+
 @unittest.skipUnless(ENGINE.exists(), f"{ENGINE} is not built")
 class EngineTest(unittest.TestCase):
     def test_go_returns_legal_move(self):

@@ -82,7 +82,7 @@ class UsiEngine:
             self._send(f"setoption name {name} value {value}")
         self._send("isready")
         self._wait_for("readyok")
-        self._send("usinewgame")
+        self.new_game()
 
     @staticmethod
     def _read_loop(stream, lines):
@@ -114,6 +114,9 @@ class UsiEngine:
         deadline = time.monotonic() + self.timeout_sec
         while self._read_line(deadline).strip() != keyword:
             pass
+
+    def new_game(self):
+        self._send("usinewgame")
 
     def go(self, sfen, go_command):
         self._send(f"position sfen {sfen}")
