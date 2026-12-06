@@ -18,6 +18,7 @@ func _initialize() -> void:
 	var layout_script: GDScript = load("res://scripts/main/main_layout.gd")
 	_check_static(layout_script)
 	_check_landscape(main)
+	_check_background(main)
 	_check_deferred_update(main)
 	var snapshot := _snapshot(main)
 	_check_cancel_on_change(main)
@@ -120,6 +121,8 @@ func _check_fit(main: Node2D, size: Vector2) -> void:
 	_expect("%s: 札と直前の指し手を上から 40px の 1 段に並べる" % size, rects["後手の札"].position.y == 40.0 and rects["先手の札"].position.y == 40.0 and rects["直前の指し手"].position.y == 40.0)
 	_expect("%s: 札の大きさは 190×80" % size, rects["後手の札"].size == Vector2(190, 80) and rects["先手の札"].size == Vector2(190, 80))
 	_expect("%s: 直前の指し手の大きさは 275×80" % size, rects["直前の指し手"].size == Vector2(275, 80))
+	_expect("%s: 背景が画面を覆う" % size, main.background._tatami.size == size and main.background._light.size == size)
+	_expect("%s: 光の中心は盤の中心" % size, _light_center(main).is_equal_approx(_board_center(main)))
 
 
 func _check_button_heights(main: Node2D, height: float) -> void:
@@ -174,6 +177,27 @@ func _check_restore(main: Node2D, snapshot: Dictionary) -> void:
 	_expect("横に戻す: 直前の指し手を隠す", not main.last_move_panel.visible)
 	main.layout.set_history_open(false)
 	_expect("横に戻す: 横では棋譜を閉じる操作を無視する", main.move_history_panel.visible)
+
+
+func _board_center(main: Node2D) -> Vector2:
+	return main.board.position + Vector2(315, 315)
+
+
+func _light_center(main: Node2D) -> Vector2:
+	var light: GradientTexture2D = main.background._light.texture
+	return light.fill_from * main.background._light.size
+
+
+func _check_background(main: Node2D) -> void:
+	var background: Background = main.background
+	var light: GradientTexture2D = background._light.texture
+	_expect("背景: 盤より奥に描く", background.layer == -1)
+	_expect("背景: 畳も光も入力を受けない", background._tatami.mouse_filter == Control.MOUSE_FILTER_IGNORE and background._light.mouse_filter == Control.MOUSE_FILTER_IGNORE)
+	_expect("背景: 畳はタイルを繰り返して mipmap で縮める", background._tatami.stretch_mode == TextureRect.STRETCH_TILE and background._tatami.texture_repeat == CanvasItem.TEXTURE_REPEAT_ENABLED and background._tatami.texture_filter == CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS)
+	_expect("背景: 光は中心が明るく 55% で透明になり外周が暗い", light.fill == GradientTexture2D.FILL_RADIAL and light.gradient.offsets == PackedFloat32Array([0.0, 0.55, 0.5501, 1.0]) and light.gradient.colors == PackedColorArray([Color("fff6dc1f"), Color("fff6dc00"), Color("2b262200"), Color("2b262224")]))
+	_expect("背景: 光の半径は見える範囲の各辺の √2/2", is_equal_approx((light.fill_to - light.fill_from).x, sqrt(0.5)) and is_zero_approx((light.fill_to - light.fill_from).y))
+	_expect("横: 背景が 1600×900 を覆う", background._tatami.position == Vector2.ZERO and background._tatami.size == Vector2(1600, 900) and background._light.size == Vector2(1600, 900))
+	_expect("横: 光の中心は盤の中心", _light_center(main).is_equal_approx(_board_center(main)))
 
 
 func _check_deferred_update(main: Node2D) -> void:

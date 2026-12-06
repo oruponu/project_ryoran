@@ -30,6 +30,7 @@ var move_executor: MoveExecutor
 var game_referee: GameReferee
 var game_dialogs: GameDialogs
 var layout: MainLayout
+var background: Background
 var is_game_active: bool = false
 var is_ai_thinking: bool = false
 var is_piece_moving: bool = false
@@ -69,6 +70,9 @@ func _ready() -> void:
 		_decide_promotion
 	)
 
+	background = Background.new()
+	add_child(background)
+
 	layout = MainLayout.new(
 		self,
 		board,
@@ -82,7 +86,8 @@ func _ready() -> void:
 		last_move_panel,
 		history_button,
 		history_backdrop,
-		common_dialog
+		common_dialog,
+		background
 	)
 	layout.layout_changed.connect(_on_layout_changed)
 	_apply_theme()
