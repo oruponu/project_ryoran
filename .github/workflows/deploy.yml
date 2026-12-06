@@ -9,7 +9,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: pages
+  group: deploy
   cancel-in-progress: false
 
 env:
@@ -18,7 +18,7 @@ env:
   EM_VERSION: 4.0.20
 
 jobs:
-  build:
+  deploy:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -75,29 +75,53 @@ jobs:
       - name: Export
         run: |
           godot="$HOME/godot/Godot_v${GODOT_VERSION}-${GODOT_STATUS}_linux.x86_64"
-          out="$RUNNER_TEMP/web"
+          out="$GITHUB_WORKSPACE/dist/web"
           mkdir -p "$out"
           "$godot" --headless --import
           "$godot" --headless --export-release Web "$out/index.html"
           for f in index.html index.js index.wasm index.side.wasm index.pck shogi_engine.web.template_release.wasm32.wasm; do
             test -s "$out/$f"
           done
-          cp web/coi-serviceworker.js "$out/"
+          cp web/_headers "$out/"
           ls -la "$out"
 
-      - uses: actions/upload-pages-artifact@v5
-        with:
-          path: ${{ runner.temp }}/web
+      - name: Compress
+        working-directory: dist/web
+        run: |
+          command -v brotli || { sudo apt-get update -q && sudo apt-get install -y brotli; }
+          sha256sum index.side.wasm index.pck
+          brotli -q 11 --rm index.side.wasm index.pck
+          ls -la
 
-  deploy:
-    needs: build
-    runs-on: ubuntu-latest
-    permissions:
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - id: deployment
-        uses: actions/deploy-pages@v5
+      - name: Check sizes
+        run: |
+          large=$(find dist/web -type f -size +26214399c)
+          if [ -n "$large" ]; then
+            echo "Files exceed the 25 MiB limit:" >&2
+            ls -la $large >&2
+            exit 1
+          fi
+
+      - name: Check tip
+        id: tip
+        run: |
+          git fetch --depth=1 origin "$GITHUB_REF"
+          if [ "$(git rev-parse FETCH_HEAD)" = "$GITHUB_SHA" ]; then
+            echo "latest=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "$GITHUB_SHA is no longer the tip of $GITHUB_REF; skipping deploy"
+          fi
+
+      - uses: actions/setup-node@v7
+        if: steps.tip.outputs.latest == 'true'
+        with:
+          node-version: 24
+
+      - name: Deploy
+        if: steps.tip.outputs.latest == 'true'
+        uses: cloudflare/wrangler-action@v4
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          wranglerVersion: "4.171.0"
+          command: deploy
