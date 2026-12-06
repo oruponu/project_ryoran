@@ -12,8 +12,8 @@ const RULE_WIDTH = 2.0
 const FONT_SIZE = 64
 const START_SCALE = 1.25
 const PRESS_SEC = 0.15
-const HOLD_SEC = 1.0
-const FADE_SEC = 0.3
+const HOLD_SEC = 0.5
+const FADE_SEC = 0.2
 const FONT: Font = preload("res://assets/fonts/YujiSyuku-Regular.ttf")
 const CHARACTERS: Array[String] = ["王", "手"]
 

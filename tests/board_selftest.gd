@@ -256,12 +256,14 @@ func _check_check_seal() -> void:
 	_expect("王手の印: 盤の中央に置く", seal.position == Vector2(315, 315))
 	_expect("王手の印: 選択枠より手前に描く", seal.z_index == 20)
 	_expect("王手の印: 1.25 倍の大きさから現れる", seal.visible and seal.scale == Vector2.ONE * CheckSeal.START_SCALE)
-	await create_timer(0.8).timeout
+	_expect("王手の印: 0.15 秒で現れて 0.5 秒見せて 0.2 秒で消える", CheckSeal.PRESS_SEC == 0.15 and CheckSeal.HOLD_SEC == 0.5 and CheckSeal.FADE_SEC == 0.2)
+	await create_timer(0.4).timeout
 	board.play_check_seal()
-	await create_timer(0.8).timeout
+	_expect("王手の印: 出ている間にもう一度出すと 1.25 倍の大きさに戻る", seal.visible and seal.scale == Vector2.ONE * 1.25)
+	await create_timer(0.6).timeout
 	_expect("王手の印: 出ている間にもう一度出すと最初から現れ直す", board.is_check_seal_playing() and seal.visible)
-	await create_timer(0.9).timeout
-	_expect("王手の印: 約 1.45 秒で消える", not board.is_check_seal_playing() and not seal.visible)
+	await create_timer(0.5).timeout
+	_expect("王手の印: 約 0.85 秒で消える", not board.is_check_seal_playing() and not seal.visible)
 	board.play_check_seal()
 	board.cancel_check_seal()
 	_expect("王手の印: 止めるとすぐに消える", not board.is_check_seal_playing() and not seal.visible)
