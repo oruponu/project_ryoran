@@ -91,6 +91,10 @@ func handle_tap(coord: Vector2i, state: PieceState, is_touch: bool) -> void:
 		_pick_up(state, false)
 
 
+func holding_state() -> PieceState:
+	return _holding_state
+
+
 func cancel_holding() -> void:
 	if _holding_state == null:
 		return

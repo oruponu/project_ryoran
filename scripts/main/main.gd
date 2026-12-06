@@ -501,28 +501,37 @@ func _show_hint_arrows() -> void:
 	var entries: Array[Dictionary] = []
 	for i in _hint_moves.size():
 		var move := _hint_moves[i]
-		var from_pos: Variant = _hint_from_position(move)
-		if from_pos == null:
+		var source := _hint_source(move)
+		if not source.is_valid():
 			continue
 
 		entries.append({
-			"from": from_pos,
+			"from": source.call(),
 			"to": GameConfig.cell_to_position(move.to_col, move.to_row),
 			"rank": i + 1,
+			"source": source,
 		})
 
 	board.show_hint_arrows(entries)
 
 
-func _hint_from_position(move: Dictionary) -> Variant:
+func _hint_source(move: Dictionary) -> Callable:
 	if not move.is_drop:
-		return GameConfig.cell_to_position(move.from_col, move.from_row)
+		return board_view.position_of.bind(game_state.get_piece(move.from_col, move.from_row))
 
 	var is_gote := game_state.is_gote_turn()
 	if not game_state.has_hand_piece(is_gote, move.piece_type):
-		return null
+		return Callable()
 
-	return board_view.position_of(game_state.find_hand_piece(is_gote, move.piece_type))
+	return _drop_source_position.bind(is_gote, move.piece_type)
+
+
+func _drop_source_position(is_gote: bool, piece_type: PieceState.Type) -> Vector2:
+	var held := input_controller.holding_state()
+	if held != null and held.is_in_hand() and held.is_gote == is_gote and held.piece_type == piece_type:
+		return board_view.position_of(held)
+
+	return board_view.position_of(game_state.find_hand_piece(is_gote, piece_type))
 
 
 func _update_turn_display() -> void:

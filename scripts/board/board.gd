@@ -239,5 +239,6 @@ func show_hint_arrows(entries: Array[Dictionary]) -> void:
 
 func clear_hint_arrows() -> void:
 	for arrow in _hint_arrows:
+		arrow.set_process(false)
 		arrow.queue_free()
 	_hint_arrows.clear()

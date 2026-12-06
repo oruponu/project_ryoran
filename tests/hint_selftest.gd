@@ -216,6 +216,7 @@ func _check_arrow_source() -> void:
 	_expect("矢印: 始点を移動先の近くから離すとまた描く", following._from == Vector2(35, 35) and draws[0] > before)
 
 	board.clear_hint_arrows()
+	_expect("矢印: 消すとすぐに始点を読まなくなる", not following.is_processing())
 	var mover: Node2D = _node_with(MOVER_SOURCE)
 	var source := func() -> Vector2: return mover.position
 	var pair: Array[Dictionary] = [
@@ -354,6 +355,37 @@ func _check_arrows_follow_analysis() -> void:
 	main._show_hint_arrows()
 	_expect("矢印: 持っていない駒を打つ手を飛ばしても順位は候補の順位のまま", main.board._hint_arrows.size() == 1 and main.board._hint_arrows[0].rank == 2)
 
+	var config = root.get_node("GameConfig")
+	var pawn: PieceState = main.game_state.get_piece(2, 6)
+	main._hint_moves.assign([_move(0.60)])
+	main._show_hint_arrows()
+	var arrow: HintArrow = main.board._hint_arrows[0]
+	_expect("矢印: 盤上の手は駒を持っていなければマスの中心から伸びる", arrow._from == config.cell_to_position(2, 6))
+	main.board_view._node_for(pawn).position = Vector2(300, 300)
+	_expect("矢印: 盤上の手は移動元の駒の位置を始点にする", arrow.source.call() == Vector2(300, 300))
+	main.board_view.place_piece(pawn)
+
+	var first_pawn: PieceState = main.game_state.get_piece(6, 2)
+	main.game_state.capture(first_pawn)
+	main.board_view.capture_piece(first_pawn)
+	main._hint_moves.assign([drop])
+	main._show_hint_arrows()
+	var drop_arrow: HintArrow = main.board._hint_arrows[0]
+	_expect("矢印: 打つ手は持ち駒の位置を始点にする", drop_arrow.source.call() == main.board_view.position_of(first_pawn))
+
+	var second_pawn: PieceState = main.game_state.get_piece(5, 2)
+	main.game_state.capture(second_pawn)
+	main.board_view.capture_piece(second_pawn)
+	var other: PieceState = first_pawn if main.game_state.find_hand_piece(false, PieceState.Type.PAWN) == second_pawn else second_pawn
+	main.input_controller._pick_up(other, true)
+	main.board_view._node_for(other).global_position = main.board.to_global(Vector2(400, 400))
+	_expect("矢印: 同じ種類の持ち駒が 2 枚あっても持った駒の位置を始点にする", drop_arrow.source.call() == Vector2(400, 400))
+
+	main._hint_moves.assign([_move(0.60), drop])
+	main._show_hint_arrows()
+	_expect("矢印: 描き直すときは今の駒の位置から始める", main.board._hint_arrows.size() == 2 and main.board._hint_arrows.all(func(a: HintArrow) -> bool: return a._from == a.source.call()))
+	main.input_controller.cancel_holding()
+
 	main.queue_free()
 	await process_frame
 
@@ -406,7 +438,15 @@ func _check_undo_requests_analysis_once() -> void:
 		await process_frame
 	_expect("待った: 前提としてワーカーが空いている", worker._thread == null)
 
+	var edge_move := _move(0.60)
+	edge_move.from_col = 0
+	edge_move.to_col = 0
+	main._hint_moves.assign([edge_move])
+	main._on_hint_button_pressed()
+	_expect("待った: 前提としてヒントの矢印を出している", main.board._hint_arrows.size() == 1)
+
 	main._undo_to_player_turn()
+	_expect("矢印: 待ったをすると消える", main.board._hint_arrows.is_empty())
 	_expect("待った: 2手戻る", main.game_state.move_count == 0)
 	_expect("待った: 解析の依頼は1回だけ", worker._thread != null and not worker._has_next_request)
 
