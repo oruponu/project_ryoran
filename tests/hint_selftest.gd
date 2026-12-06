@@ -30,6 +30,7 @@ func _initialize() -> void:
 	await _check_filter()
 	await _check_promotion_decision()
 	await _check_move_submission_stops_analysis()
+	await _check_last_hand_piece_drop()
 	await _check_end_game_stops_analysis()
 	await _check_search_failed()
 	await _check_arrows_follow_analysis()
@@ -267,6 +268,37 @@ func _check_move_submission_stops_analysis() -> void:
 	var generation: int = worker._generation
 	main._on_move_submitted(state, 2, 5, PromotionMode.Type.FORCE_STAY)
 	_expect("着手: 受け付けた時点で解析を破棄する", worker._generation > generation)
+
+	var deadline := Time.get_ticks_msec() + 3000
+	while not main.is_ai_thinking and Time.get_ticks_msec() < deadline:
+		await process_frame
+	main.queue_free()
+	for i in 10:
+		await process_frame
+
+
+func _check_last_hand_piece_drop() -> void:
+	var scene: PackedScene = load("res://scenes/main/main.tscn")
+	var main: Node2D = scene.instantiate()
+	root.add_child(main)
+	await process_frame
+	main.engine_worker.stop()
+
+	var bishop: PieceState = main.game_state.get_piece(7, 1)
+	main.game_state.capture(bishop)
+	main.board_view.capture_piece(bishop)
+	var drop := _move(0.60)
+	drop.is_drop = true
+	drop.piece_type = PieceState.Type.BISHOP
+	drop.to_col = 4
+	drop.to_row = 4
+	main._hint_moves.assign([drop])
+	main._on_hint_button_pressed()
+	var arrows: Array = main.board._hint_arrows.duplicate()
+	_expect("着手: 前提として持ち駒は角 1 枚だけでヒントの矢印を出している", bishop.piece_type == PieceState.Type.BISHOP and main.game_state.sente_hand.size() == 1 and arrows.size() == 1)
+
+	main._on_move_submitted(bishop, 4, 4, PromotionMode.Type.FORCE_STAY)
+	_expect("矢印: 持ち駒の最後の 1 枚を打つと始点を読む前に消える", main.board._hint_arrows.is_empty() and arrows.all(func(a: HintArrow) -> bool: return not a.is_processing()))
 
 	var deadline := Time.get_ticks_msec() + 3000
 	while not main.is_ai_thinking and Time.get_ticks_msec() < deadline:
