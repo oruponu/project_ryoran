@@ -17,6 +17,8 @@ func _initialize() -> void:
 	await _check_restore_ended_game()
 	await _check_restore_after_undoing_resignation()
 	await _check_restore_while_mated()
+	await _check_check_marks()
+	await _check_mate_by_move()
 	await _check_invalid_save()
 	await _check_new_game_clears_save()
 
@@ -211,6 +213,7 @@ func _check_restore_while_mated() -> void:
 	_expect("再開: 聞き直しでは「投了する」を朱の木札にする", main.common_dialog.yes_button.theme_type_variation == &"DangerButton")
 	_expect("再開: ダイアログにテーマを割り当てる", main.common_dialog.overlay.theme != null)
 	_expect("再開: 聞き直しの間は先手の札のハイライトを残す", main.sente_turn_card.is_active)
+	_expect("再開: 詰まされた局面でも玉のマスのハイライトを表示する", main.board._check_fill != null)
 
 	main.common_dialog._on_no_pressed()
 	await process_frame
@@ -226,4 +229,55 @@ func _check_restore_while_mated() -> void:
 	_expect("再開: 聞き直しで投了を選ぶと終局する", not main.is_game_active)
 	_expect("再開: 聞き直しで投了を選ぶと両方の札からハイライトと 2 行目を消す", not main.sente_turn_card.is_active and not main.gote_turn_card.is_active and not main.sente_turn_card.status_label.visible and not main.gote_turn_card.status_label.visible)
 	_expect("保存: 聞き直しで投了した結果を保存する", _read_save().get("ending", {}).get("is_sente_win", true) == false)
+	await _finish_main(main)
+
+
+func _check_check_marks() -> void:
+	var check_moves: Array = [
+		_move(2, 6, 2, 5, PieceState.Type.PAWN),
+		_move(6, 2, 6, 3, PieceState.Type.PAWN),
+		_move(1, 7, 6, 2, PieceState.Type.BISHOP, true),
+	]
+	_write_save({"version": 1, "moves": check_moves, "ending": {}})
+	var main := await _start_main()
+	main.engine_worker.stop()
+	_expect("再開: 王手の局面なら手番の側の玉のマスのハイライトを表示する", main.board._check_fill != null and main.board._check_fill.position == Vector2(280, 0))
+	_expect("再開: 王手の局面でも王手の印は出さない", not main.board.is_check_seal_playing())
+	await _finish_main(main)
+
+	_write_save({"version": 1, "moves": check_moves + [_move(7, 0, 6, 2, PieceState.Type.KNIGHT)], "ending": {}})
+	main = await _start_main()
+	_expect("再開: 王手が外れた局面なら玉のマスのハイライトを表示しない", main.board._check_fill == null)
+	main._undo_last_move()
+	_expect("待った: 王手の局面に戻ると玉のマスのハイライトを表示する", main.board._check_fill != null and main.board._check_fill.position == Vector2(280, 0))
+	await _finish_main(main)
+
+	_write_save({"version": 1, "moves": check_moves.slice(0, 2), "ending": {}})
+	main = await _start_main()
+	await main._on_move_submitted(main.game_state.get_piece(1, 7), 6, 2, PromotionMode.Type.FORCE_PROMOTE)
+	main.engine_worker.stop()
+	_expect("着手: 王手をかけると王手の印を出す", main.board.is_check_seal_playing())
+	main._undo_last_move()
+	_expect("待った: 王手の印を消す", not main.board.is_check_seal_playing())
+	await _finish_main(main)
+
+
+func _check_mate_by_move() -> void:
+	var moves: Array = JSON.parse_string(SENTE_MATED_MOVES)
+	var last: Dictionary = moves.pop_back()
+	_write_save({"version": 1, "moves": moves, "ending": {}})
+	var main := await _start_main()
+	main.engine_worker.stop()
+	var state: PieceState = main.game_state.find_hand_piece(true, int(last.piece_type)) if last.is_drop else main.game_state.get_piece(int(last.from_col), int(last.from_row))
+	var mode := PromotionMode.Type.FORCE_PROMOTE if last.is_promotion else PromotionMode.Type.FORCE_STAY
+	main._on_move_submitted(state, int(last.to_col), int(last.to_row), mode)
+	var deadline := Time.get_ticks_msec() + 10000
+	while not main.common_dialog.visible and Time.get_ticks_msec() < deadline:
+		await process_frame
+	_expect("着手: 詰ませると玉のマスのハイライトを表示する", main.common_dialog.visible and main.board._check_fill != null)
+	_expect("着手: 詰ませても王手の印は出さない", not main.board.is_check_seal_playing())
+	main.common_dialog._on_yes_pressed()
+	await process_frame
+	main.common_dialog._on_yes_pressed()
+	await process_frame
 	await _finish_main(main)

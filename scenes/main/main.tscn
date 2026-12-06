@@ -5,17 +5,11 @@
 [ext_resource type="PackedScene" uid="uid://cn67r6mghyu06" path="res://scenes/piece/piece.tscn" id="2_0xm2m"]
 [ext_resource type="PackedScene" uid="uid://bggfmoyu0ml3d" path="res://scenes/ui/common_dialog.tscn" id="3_h2yge"]
 [ext_resource type="PackedScene" uid="uid://05d8ivxdfet5" path="res://scenes/piece_stand/piece_stand.tscn" id="4_1bvp3"]
-[ext_resource type="Script" uid="uid://dynaos3fx5qx7" path="res://scripts/ui/check_label.gd" id="4_lquwl"]
 [ext_resource type="PackedScene" uid="uid://v4mqg4kxgku2" path="res://scenes/ui/move_history_panel.tscn" id="5_272bh"]
 [ext_resource type="Script" uid="uid://mepjwlykjx1s" path="res://scripts/ui/turn_card.gd" id="5_ouso4"]
 [ext_resource type="PackedScene" uid="uid://be222qmjtk0ub" path="res://scenes/ui/win_rate_bar.tscn" id="7_b1x3f"]
 [ext_resource type="Script" uid="uid://ds7fxclfo6jh0" path="res://scripts/audio/game_audio_player.gd" id="8_yyfjg"]
 [ext_resource type="Script" uid="uid://cud10ascx1e23" path="res://scripts/game/engine_worker.gd" id="10_a8run"]
-
-[sub_resource type="LabelSettings" id="LabelSettings_lquwl"]
-font_size = 128
-font_color = Color(1, 0.2, 0.2, 1)
-outline_size = 32
 
 [node name="Main" type="Node2D" unique_id=1752977430]
 script = ExtResource("1_7mycd")
@@ -104,27 +98,6 @@ visible = false
 layout_mode = 2
 theme_override_font_sizes/font_size = 32
 text = "棋譜"
-
-[node name="CanvasLayer" type="CanvasLayer" parent="." unique_id=932890470]
-
-[node name="CheckLabel" type="Label" parent="CanvasLayer" unique_id=953141097]
-visible = false
-anchors_preset = 8
-anchor_left = 0.5
-anchor_top = 0.5
-anchor_right = 0.5
-anchor_bottom = 0.5
-offset_left = -64.0
-offset_top = -44.5
-offset_right = 64.0
-offset_bottom = 44.5
-grow_horizontal = 2
-grow_vertical = 2
-text = "王手"
-label_settings = SubResource("LabelSettings_lquwl")
-horizontal_alignment = 1
-vertical_alignment = 1
-script = ExtResource("4_lquwl")
 
 [node name="WinRateBar" parent="." unique_id=556437155 instance=ExtResource("7_b1x3f")]
 offset_left = 462.5

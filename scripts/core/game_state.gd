@@ -68,6 +68,14 @@ func get_piece(col: int, row: int) -> PieceState:
 	return board_grid[col][row]
 
 
+func find_king(is_gote: bool) -> PieceState:
+	for column in board_grid:
+		for state: PieceState in column:
+			if state != null and state.piece_type == PieceState.Type.KING and state.is_gote == is_gote:
+				return state
+	return null
+
+
 func register_piece(state: PieceState) -> void:
 	if board_grid[state.current_col][state.current_row] != null:
 		push_error("register_piece: 配置先が占有されています (%d, %d)" % [state.current_col, state.current_row])

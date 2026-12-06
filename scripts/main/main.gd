@@ -14,7 +14,6 @@ extends Node2D
 @onready var history_backdrop: ColorRect = $HistoryBackdrop
 @onready var sente_turn_card: TurnCard = $SenteTurnCard
 @onready var gote_turn_card: TurnCard = $GoteTurnCard
-@onready var check_label: CheckLabel = $CanvasLayer/CheckLabel
 @onready var last_move_panel: PanelContainer = $LastMovePanel
 @onready var last_move_label: Label = $LastMovePanel/LastMoveLabel
 @onready var win_rate_bar: WinRateBar = $WinRateBar
@@ -198,7 +197,7 @@ func _set_up_game(moves: Array) -> bool:
 	game_referee.start()
 	move_history_panel.clear()
 	move_history_panel.add_game_start(game_state.move_count)
-	check_label.cancel_animation()
+	board.cancel_check_seal()
 
 	for move: Variant in moves:
 		if not _replay_move(move):
@@ -206,6 +205,7 @@ func _set_up_game(moves: Array) -> bool:
 
 	board_view.rebuild()
 	_update_last_move_highlight()
+	_update_check_highlight()
 	_update_turn_display()
 
 	if _is_ai_turn():
@@ -304,6 +304,7 @@ func _finish_turn(record: MoveRecord) -> void:
 	_save_game()
 	_update_button_states()
 	_update_last_move_highlight()
+	_update_check_highlight()
 	_update_turn_display()
 
 	var prev_record: MoveRecord = game_state.move_history[-2] if game_state.move_history.size() >= 2 else null
@@ -327,7 +328,7 @@ func _finish_turn(record: MoveRecord) -> void:
 				await _ask_checkmate()
 			return
 		GameReferee.Outcome.CHECK:
-			check_label.play_animation()
+			board.play_check_seal()
 			audio_stream_player.play_check()
 
 	if is_game_active and _is_ai_turn():
@@ -422,7 +423,7 @@ func _end_game(ending: GameEnding.Type, is_sente_win: bool) -> void:
 	move_history_panel.add_ending(game_state.move_count + 1, ending, is_sente_win)
 	_ending = {"type": ending, "is_sente_win": is_sente_win}
 	_save_game()
-	check_label.cancel_animation()
+	board.cancel_check_seal()
 	sente_turn_card.set_active(false)
 	gote_turn_card.set_active(false)
 	await game_dialogs.show_result(game_state.move_count, ending, is_sente_win)
@@ -458,10 +459,11 @@ func _undo_last_move() -> void:
 	is_game_active = true
 	_ending = {}
 	_update_last_move_highlight()
+	_update_check_highlight()
 	_update_turn_display()
 	_update_button_states()
 	move_history_panel.remove_last_move()
-	check_label.cancel_animation()
+	board.cancel_check_seal()
 
 	if game_state.move_count <= 0:
 		engine_worker.stop()
@@ -474,6 +476,15 @@ func _update_last_move_highlight() -> void:
 	else:
 		var last_record: MoveRecord = game_state.move_history.back()
 		board.update_last_move_highlight(last_record.to_col, last_record.to_row)
+
+
+func _update_check_highlight() -> void:
+	var in_check: bool = _shogi_engine.inspect_position(sfen_serializer.to_sfen())["in_check"]
+	var king := game_state.find_king(game_state.is_gote_turn()) if in_check else null
+	if king == null:
+		board.clear_check_highlight()
+	else:
+		board.show_check_highlight(king.current_col, king.current_row)
 
 
 func _clear_hint() -> void:
