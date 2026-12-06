@@ -18,9 +18,10 @@ func _ready() -> void:
 	hide()
 
 
-func ask_user(message: String, yes_text: String = "はい", no_text: String = "いいえ") -> bool:
+func ask_user(message: String, yes_text: String = "はい", no_text: String = "いいえ", is_destructive: bool = false) -> bool:
 	message_label.text = message
 	yes_button.text = yes_text
+	yes_button.theme_type_variation = &"DangerButton" if is_destructive else &""
 	no_button.text = no_text
 
 	if no_text == "":

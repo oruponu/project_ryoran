@@ -15,13 +15,13 @@ func request_new_game() -> bool:
 
 
 func request_resign() -> bool:
-	return await _common_dialog.ask_user("投了しますか？", "投了する", "投了しない")
+	return await _common_dialog.ask_user("投了しますか？", "投了する", "投了しない", true)
 
 
 func request_checkmate(is_gote_mated: bool) -> bool:
 	var mated_text := "後手" if is_gote_mated else "先手"
 	var message := "%sの玉が詰まされました。\n投了しますか？" % mated_text
-	return await _common_dialog.ask_user(message, "投了する", "待った")
+	return await _common_dialog.ask_user(message, "投了する", "待った", true)
 
 
 func request_promotion() -> bool:

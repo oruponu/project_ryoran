@@ -7,6 +7,7 @@ var _failures := 0
 func _initialize() -> void:
 	_check_theme_images()
 	_check_theme()
+	await _check_dialog()
 
 	print("== ui_selftest: %s ==" % ("FAIL (%d)" % _failures if _failures > 0 else "ALL PASS"))
 	quit(1 if _failures > 0 else 0)
@@ -62,3 +63,26 @@ func _check_theme() -> void:
 	_expect("テーマ: 文字は和紙色", theme.get_color(&"font_color", &"Label").is_equal_approx(WaTheme.WASHI))
 	var focus: StyleBoxFlat = theme.get_stylebox(&"focus", &"Button")
 	_expect("木札: フォーカスは和紙色の枠で示して余白を変えない", not focus.draw_center and focus.border_width_top == 2 and focus.get_minimum_size() == Vector2.ZERO)
+
+
+func _check_dialog() -> void:
+	var dialog: CommonDialog = load("res://scenes/ui/common_dialog.tscn").instantiate()
+	root.add_child(dialog)
+	await process_frame
+	var dialogs := GameDialogs.new(dialog)
+
+	dialogs.request_resign()
+	_expect("ダイアログ: 投了するかを聞くときは「投了する」を朱の木札にする", dialog.yes_button.theme_type_variation == &"DangerButton")
+	dialog._on_no_pressed()
+	dialogs.request_promotion()
+	_expect("ダイアログ: 次に成るかを聞くときは「成る」を墨の木札に戻す", dialog.yes_button.theme_type_variation == &"")
+	dialog._on_yes_pressed()
+	dialogs.request_checkmate(false)
+	_expect("ダイアログ: 詰まされたときは「投了する」を朱の木札にする", dialog.yes_button.theme_type_variation == &"DangerButton")
+	dialog._on_no_pressed()
+	dialogs.request_new_game()
+	_expect("ダイアログ: 対局をはじめるかを聞くときは「はい」を墨の木札にする", dialog.yes_button.theme_type_variation == &"")
+	dialog._on_no_pressed()
+
+	dialog.queue_free()
+	await process_frame
