@@ -11,7 +11,7 @@ func _init(common_dialog: CommonDialog) -> void:
 
 
 func request_new_game() -> bool:
-	return await _common_dialog.ask_user("対局をはじめますか？", "はい", "いいえ")
+	return await _common_dialog.ask_user("対局をはじめますか？", "はじめる", "はじめない", true)
 
 
 func request_resign() -> bool:

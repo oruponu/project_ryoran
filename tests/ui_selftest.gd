@@ -88,7 +88,8 @@ func _check_dialog() -> void:
 	_expect("ダイアログ: 詰まされたときは「投了する」を朱の木札にする", dialog.yes_button.theme_type_variation == &"DangerButton")
 	dialog._on_no_pressed()
 	dialogs.request_new_game()
-	_expect("ダイアログ: 対局をはじめるかを聞くときは「はい」を明るい墨の木札にする", dialog.yes_button.theme_type_variation == &"DialogButton")
+	_expect("ダイアログ: 対局をはじめるかを聞くときは「はじめる」を朱の木札にする", dialog.yes_button.theme_type_variation == &"DangerButton")
+	_expect("ダイアログ: 対局をはじめるかを聞くときはボタンを「はじめる」と「はじめない」にする", dialog.message_label.text == "対局をはじめますか？" and dialog.yes_button.text == "はじめる" and dialog.no_button.text == "はじめない")
 	dialog._on_no_pressed()
 
 	dialog.queue_free()
