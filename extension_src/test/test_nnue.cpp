@@ -269,7 +269,7 @@ bool update_matches(BoardState &board, const Nnue::Accumulator &parent, const Mo
 }
 
 bool update_matches_from(BoardState &board, MoveKinds &kinds) {
-	constexpr int GRANDCHILD_MOVE_LIMIT = 4;
+	constexpr int GRANDCHILD_SAMPLE_COUNT = 4;
 
 	Nnue::Accumulator parent;
 	Nnue::refresh(board, parent);
@@ -283,8 +283,11 @@ bool update_matches_from(BoardState &board, MoveKinds &kinds) {
 		const Shogi::UndoInfo undo = board.apply_move(move);
 		Shogi::MoveList child_moves;
 		MoveGenerator::get_legal_moves(board, child_moves);
-		for (int index = 0; index < child_moves.size() && index < GRANDCHILD_MOVE_LIMIT; ++index) {
+		int child_move_count = child_moves.size();
+		int sample_count = std::min(child_move_count, GRANDCHILD_SAMPLE_COUNT);
+		for (int sample = 0; sample < sample_count; ++sample) {
 			Nnue::Accumulator grandchild;
+			int index = sample * child_move_count / sample_count;
 			all_match = update_matches(board, child, child_moves[index], kinds, grandchild) && all_match;
 		}
 		board.undo_move(undo);
