@@ -423,9 +423,10 @@ func _end_game(ending: GameEnding.Type, is_sente_win: bool) -> void:
 	_ending = {"type": ending, "is_sente_win": is_sente_win}
 	_save_game()
 	check_label.cancel_animation()
+	sente_turn_card.set_active(false)
+	gote_turn_card.set_active(false)
 	await game_dialogs.show_result(game_state.move_count, ending, is_sente_win)
 	is_game_active = false
-	_update_turn_display()
 
 	_update_button_states()
 

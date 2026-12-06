@@ -130,6 +130,8 @@ func _check_restore_with_hand() -> void:
 	_expect("再開: 成った駒の文字を戻す", main.board_view._node_for(bishop).label.text == "馬")
 	_expect("再開: AI の手番なら AI が考え始める", main.is_ai_thinking)
 	_expect("再開: AI の手番なら後手の札だけに「考え中…」を表示する", main.gote_turn_card.is_active and main.gote_turn_card.status_label.text == "考え中…" and not main.sente_turn_card.is_active)
+	main._end_game(GameEnding.Type.RESIGNATION, true)
+	_expect("対局の終了: AI の手番で終わっても結果を出す前に両方の札からハイライトと 2 行目を消す", main.common_dialog.visible and not main.sente_turn_card.is_active and not main.gote_turn_card.is_active and not main.gote_turn_card.status_label.visible)
 	await _finish_main(main)
 
 
