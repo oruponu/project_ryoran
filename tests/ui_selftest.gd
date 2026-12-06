@@ -96,7 +96,12 @@ func _check_win_rate_bar() -> void:
 	await process_frame
 
 	var bar: WinRateBar = main.win_rate_bar
+	var bar_area := bar.get_node("LayoutContainer/MarginContainer/BarArea")
+	_expect("勝率バー: 帯の先手側は和紙色", bar_area.get_node("SenteBar").color.is_equal_approx(WaTheme.WASHI))
+	_expect("勝率バー: 帯の後手側は灰色がかった墨", bar_area.get_node("GoteBackground").color.is_equal_approx(WaTheme.GOTE_RATE))
 	_expect("勝率バー: 入力を受けない墨の面を下に敷く", bar.get_node_or_null("Frame") is Panel and bar.get_node("Frame").mouse_filter == Control.MOUSE_FILTER_IGNORE)
+	var outline := bar_area.get_node_or_null("BarOutline") as ReferenceRect
+	_expect("勝率バー: 帯を和紙色の細い枠で囲む", outline != null and not outline.editor_only and outline.border_color.is_equal_approx(WaTheme.RULE) and outline.border_width == 1.0)
 	_expect("勝率バー: 大きさは 675×48", bar.size == Vector2(675, 48))
 	_expect("勝率バー: 数値の文字は和紙色", bar.sente_value_label.label_settings.font_color.is_equal_approx(WaTheme.WASHI) and bar.gote_value_label.label_settings.font_color.is_equal_approx(WaTheme.WASHI))
 	_expect("勝率バー: テーマを割り当てる", bar.theme != null)

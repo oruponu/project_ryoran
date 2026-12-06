@@ -81,7 +81,7 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-color = Color(0.11764706, 0.22745098, 0.5411765, 1)
+color = Color(0.36078432, 0.3254902, 0.2901961, 1)
 
 [node name="SenteBar" type="ColorRect" parent="LayoutContainer/MarginContainer/BarArea" unique_id=271620156]
 layout_mode = 1
@@ -90,7 +90,17 @@ anchor_right = 0.5
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-color = Color(0.62352943, 0.07058824, 0.22352941, 1)
+color = Color(0.9843137, 0.972549, 0.9411765, 1)
+
+[node name="BarOutline" type="ReferenceRect" parent="LayoutContainer/MarginContainer/BarArea" unique_id=111048899]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+border_color = Color(0.9843137, 0.972549, 0.9411765, 0.33333334)
+editor_only = false
 
 [node name="MarginContainerSpacer" type="Control" parent="LayoutContainer" unique_id=888948757]
 custom_minimum_size = Vector2(16, 0)
