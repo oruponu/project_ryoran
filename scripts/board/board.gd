@@ -233,7 +233,7 @@ func show_hint_arrows(entries: Array[Dictionary]) -> void:
 		var arrow := HintArrow.new()
 		arrow.z_index = 6
 		add_child(arrow)
-		arrow.setup(entry.from, entry.to, entry.rank)
+		arrow.setup(entry.from, entry.to, entry.rank, entry.get("source", Callable()))
 		_hint_arrows.append(arrow)
 
 

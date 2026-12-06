@@ -15,14 +15,32 @@ const HEAD_HALF_WIDTH_RATIO = 1.6
 
 
 var rank: int = 1
+var source := Callable()
 var _from := Vector2.ZERO
 var _to := Vector2.ZERO
 
 
-func setup(from: Vector2, to: Vector2, arrow_rank: int) -> void:
+func _init() -> void:
+	process_priority = 1
+
+
+func _ready() -> void:
+	set_process(source.is_valid())
+
+
+func _process(_delta: float) -> void:
+	var from: Vector2 = source.call()
+	if from != _from:
+		_from = from
+		queue_redraw()
+
+
+func setup(from: Vector2, to: Vector2, arrow_rank: int, from_source: Callable = Callable()) -> void:
 	_from = from
 	_to = to
 	rank = clampi(arrow_rank, 1, WIDTHS.size())
+	source = from_source
+	set_process(source.is_valid())
 	queue_redraw()
 
 

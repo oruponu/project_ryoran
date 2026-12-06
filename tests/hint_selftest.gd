@@ -8,6 +8,8 @@ const MATE_IN_ONE_SFEN = "4k4/9/4G4/9/9/9/9/9/4K4 b G 1"
 const MATED_SFEN = "4k4/9/9/9/4l4/9/9/4g4/4K4 b - 1"
 const MIDGAME_GOTE_SFEN = "l6nl/5+P1gk/2np1S3/p1p4Pp/3P2Sp1/1PPb2P1P/P5GS1/R8/LN4bKL w RGgsn5p 1"
 const MIDGAME_SENTE_SFEN = "lkB4nl/8r/1sg5p/p1p2Bpp1/1Ps2p3/Pp4P1P/3s1PN2/KG1+p5/LN6L b rgGSN5P 1"
+const MOVER_SOURCE = "extends Node2D\n\nfunc _process(_delta: float) -> void:\n\tposition.x += 1.0\n"
+const WATCHER_SOURCE = "extends Node\n\nvar arrows: Array = []\nvar mover: Node2D\nvar frames := 0\nvar mismatches := 0\n\nfunc _process(_delta: float) -> void:\n\tframes += 1\n\tfor arrow in arrows:\n\t\tif arrow._from != mover.position:\n\t\t\tmismatches += 1\n"
 
 
 var _failures := 0
@@ -24,6 +26,7 @@ func _initialize() -> void:
 	_check_mated()
 	_check_invalid_count()
 	_check_arrow_lifecycle()
+	await _check_arrow_source()
 	await _check_filter()
 	await _check_promotion_decision()
 	await _check_move_submission_stops_analysis()
@@ -162,6 +165,76 @@ func _check_arrow_lifecycle() -> void:
 	_expect("矢印の形: 頭の幅は太さの 3.2 倍", is_equal_approx(xs.max() - xs.min(), 38.4))
 	_expect("矢印の形: 隣のマスへは描く", HintArrow.has_room(Vector2(35, 35), Vector2(35, 105), 12.0))
 	_expect("矢印の形: 両端の余白と頭が収まらないほど近いと描かない", not HintArrow.has_room(Vector2(35, 35), Vector2(35, 70), 12.0))
+
+
+func _frames(count: int) -> void:
+	for i in count:
+		await process_frame
+
+
+func _node_with(source: String) -> Node:
+	var script := GDScript.new()
+	script.source_code = source
+	script.reload()
+	var node: Node = script.new()
+	return node
+
+
+func _check_arrow_source() -> void:
+	var board := Board.new()
+	root.add_child(board)
+	var marker := Node2D.new()
+	marker.position = Vector2(35, 35)
+	board.add_child(marker)
+
+	var entries: Array[Dictionary] = [
+		{"from": Vector2(35, 35), "to": Vector2(35, 315), "rank": 1, "source": func() -> Vector2: return marker.position},
+		{"from": Vector2(105, 35), "to": Vector2(105, 315), "rank": 2},
+	]
+	board.show_hint_arrows(entries)
+	var following: HintArrow = board._hint_arrows.filter(func(a: HintArrow) -> bool: return a.rank == 1)[0]
+	var plain: HintArrow = board._hint_arrows.filter(func(a: HintArrow) -> bool: return a.rank == 2)[0]
+	var draws := [0]
+	following.draw.connect(func() -> void: draws[0] += 1)
+
+	await _frames(2)
+	_expect("矢印: 始点を渡さなければ毎フレームの処理をしない", not plain.is_processing())
+	var before: int = draws[0]
+	await _frames(2)
+	_expect("矢印: 始点が動かなければ描き直さない", draws[0] == before)
+
+	marker.position = Vector2(105, 105)
+	await _frames(2)
+	_expect("矢印: 始点が動くと付いてくる", following._from == Vector2(105, 105) and draws[0] > before)
+
+	marker.position = Vector2(35, 300)
+	await _frames(2)
+	_expect("矢印: 始点を移動先の近くまで動かすと描かない", not HintArrow.has_room(following._from, following._to, HintArrow.WIDTHS[0]))
+	before = draws[0]
+	marker.position = Vector2(35, 35)
+	await _frames(2)
+	_expect("矢印: 始点を移動先の近くから離すとまた描く", following._from == Vector2(35, 35) and draws[0] > before)
+
+	board.clear_hint_arrows()
+	var mover: Node2D = _node_with(MOVER_SOURCE)
+	var source := func() -> Vector2: return mover.position
+	var pair: Array[Dictionary] = [
+		{"from": Vector2.ZERO, "to": Vector2(35, 315), "rank": 1, "source": source},
+		{"from": Vector2.ZERO, "to": Vector2(105, 315), "rank": 3, "source": source},
+	]
+	board.show_hint_arrows(pair)
+	board.add_child(mover)
+	var watcher: Node = _node_with(WATCHER_SOURCE)
+	watcher.process_priority = 2
+	watcher.arrows = board._hint_arrows.duplicate()
+	watcher.mover = mover
+	root.add_child(watcher)
+	await _frames(6)
+	_expect("矢印: 始点が動いたフレームのうちに付いてくる (2 本とも)", watcher.mismatches == 0 and watcher.frames >= 5)
+
+	watcher.queue_free()
+	board.queue_free()
+	await process_frame
 
 
 func _check_promotion_decision() -> void:
