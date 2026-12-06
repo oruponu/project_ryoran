@@ -62,6 +62,14 @@ static func destinations_of(moves: Array[Dictionary]) -> Array[Vector2i]:
 	return result
 
 
+static func captures_among(destinations: Array[Vector2i], game_state: GameState) -> Array[Vector2i]:
+	var result: Array[Vector2i] = []
+	for coord in destinations:
+		if game_state.get_piece(coord.x, coord.y) != null:
+			result.append(coord)
+	return result
+
+
 func handle_tap(coord: Vector2i, state: PieceState, is_touch: bool) -> void:
 	if _holding_state == null:
 		if state != null:
@@ -107,7 +115,8 @@ func _pick_up(state: PieceState, follows: bool) -> void:
 		_board.show_selection(Vector2i(state.current_col, state.current_row))
 
 	_piece_moves = moves_for(_shogi_engine.get_legal_moves(_sfen_serializer.to_sfen()), state)
-	_board.show_guides(destinations_of(_piece_moves))
+	var destinations := destinations_of(_piece_moves)
+	_board.show_guides(destinations, captures_among(destinations, _game_state))
 
 
 func _submit(coord: Vector2i, moves: Array[Dictionary]) -> void:

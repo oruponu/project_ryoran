@@ -20,7 +20,12 @@ const EDGE_BOTTOM_HEIGHT = 4.0
 const GROUND_SHADOW_COLOR = Color("3e301645")
 const GROUND_SHADOW_SIZE = 20
 const GROUND_SHADOW_OFFSET = Vector2(0, 14)
-const GUIDE_COLOR = Color(0.0, 0.7, 1.0, 0.4)
+const GUIDE_DOT_COLOR = Color("2b262259")
+const GUIDE_DOT_RADIUS = 8.0
+const CAPTURE_CORNER_COLOR = Color("2b2622bf")
+const CAPTURE_CORNER_LENGTH = 13.0
+const CAPTURE_CORNER_WIDTH = 3.0
+const CAPTURE_CORNER_INSET = 2.0
 const LAST_MOVE_COLOR = Color("b8322a4d")
 const LAST_MOVE_FADE_SEC = 0.2
 const SELECTION_WIDTH = 4.0
@@ -28,7 +33,9 @@ const SELECTION_RIM_WIDTH = 2.0
 const MARGIN = 22.5
 
 
-var _active_guides: Array[ColorRect] = []
+var _active_guides: Array[Vector2i] = []
+var _capture_guides: Array[Vector2i] = []
+var _guide_layer: Node2D = null
 var _last_move_rect: ColorRect = null
 var _last_move_tween: Tween = null
 var _hint_arrows: Array[HintArrow] = []
@@ -105,23 +112,48 @@ func clear_overlays() -> void:
 	clear_hint_arrows()
 
 
-func show_guides(coords_list: Array[Vector2i]) -> void:
-	clear_guides()
+func show_guides(destinations: Array[Vector2i], captures: Array[Vector2i]) -> void:
+	if _guide_layer == null:
+		_guide_layer = Node2D.new()
+		_guide_layer.z_index = 7
+		_guide_layer.draw.connect(_draw_guides)
+		add_child(_guide_layer)
 
-	for coord in coords_list:
-		var rect := ColorRect.new()
-		rect.size = Vector2(GameConfig.GRID_SIZE, GameConfig.GRID_SIZE)
-		rect.position = Vector2(coord.x * GameConfig.GRID_SIZE, coord.y * GameConfig.GRID_SIZE)
-		rect.color = GUIDE_COLOR
-		rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		add_child(rect)
-		_active_guides.append(rect)
+	_active_guides = destinations.duplicate()
+	_capture_guides = captures.duplicate()
+	_guide_layer.queue_redraw()
 
 
 func clear_guides() -> void:
-	for rect in _active_guides:
-		rect.queue_free()
 	_active_guides.clear()
+	_capture_guides.clear()
+	if _guide_layer != null:
+		_guide_layer.queue_redraw()
+
+
+func _draw_guides() -> void:
+	var half := Vector2(GameConfig.GRID_SIZE, GameConfig.GRID_SIZE) / 2.0
+	for coord in _active_guides:
+		var center := Vector2(coord * GameConfig.GRID_SIZE) + half
+		if coord in _capture_guides:
+			_draw_capture_corners(center, half)
+		else:
+			_guide_layer.draw_circle(center, GUIDE_DOT_RADIUS, GUIDE_DOT_COLOR)
+
+
+func _draw_capture_corners(center: Vector2, half: Vector2) -> void:
+	var near := CAPTURE_CORNER_INSET
+	var far := CAPTURE_CORNER_INSET + CAPTURE_CORNER_LENGTH
+	var inner := CAPTURE_CORNER_INSET + CAPTURE_CORNER_WIDTH
+	var corner := PackedVector2Array([
+		Vector2(near, near), Vector2(far, near), Vector2(far, inner),
+		Vector2(inner, inner), Vector2(inner, far), Vector2(near, far),
+	])
+	for flip: Vector2 in [Vector2(1, 1), Vector2(-1, 1), Vector2(1, -1), Vector2(-1, -1)]:
+		var points := PackedVector2Array()
+		for point in corner:
+			points.append(center + (point - half) * flip)
+		_guide_layer.draw_colored_polygon(points, CAPTURE_CORNER_COLOR)
 
 
 func show_selection(coord: Vector2i) -> void:

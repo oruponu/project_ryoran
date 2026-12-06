@@ -20,6 +20,7 @@ func _initialize() -> void:
 	await _check_piece_shadow(main)
 	await _check_promoted_text(main)
 	await _check_last_move(main)
+	_check_guides(main)
 
 	main.queue_free()
 	for i in 10:
@@ -169,3 +170,24 @@ func _check_last_move(main: Node2D) -> void:
 	board.show_selection(Vector2i(2, 6))
 	_expect("選択枠: ガイドより手前に描く", board._selection_rect.z_index == 11)
 	board.clear_overlays()
+
+
+func _check_guides(main: Node2D) -> void:
+	var input_controller_script: GDScript = load("res://scripts/game/input_controller.gd")
+	var destinations: Array[Vector2i] = [Vector2i(2, 2), Vector2i(2, 4)]
+	_expect("ガイド: 移動先のうち駒のあるマスだけを取れるマスとして返す", input_controller_script.captures_among(destinations, main.game_state) == [Vector2i(2, 2)])
+
+	var board: Board = main.board
+	var captures: Array[Vector2i] = [Vector2i(2, 2)]
+	board.show_guides(destinations, captures)
+	_expect("ガイド: 移動先と取れるマスを出す", board._active_guides == destinations and board._capture_guides == captures)
+	_expect("ガイド: ヒントの矢印と選択枠の間に描く", board._guide_layer.z_index == 7)
+	board.clear_guides()
+	_expect("ガイド: 消すと移動先も取れるマスも空にする", board._active_guides.is_empty() and board._capture_guides.is_empty())
+
+	var gote_pawn: PieceState = main.game_state.get_piece(2, 2)
+	main.game_state.move_piece(gote_pawn, 2, 5)
+	main.board_view.place_piece(gote_pawn)
+	main.input_controller.handle_tap(Vector2i(2, 6), main.game_state.get_piece(2, 6), true)
+	_expect("ガイド: 駒を選ぶと相手の駒がある移動先を取れるマスとして出す", board._capture_guides == [Vector2i(2, 5)])
+	main.input_controller.cancel_holding()
