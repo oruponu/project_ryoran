@@ -2,8 +2,8 @@
 #include <print>
 
 int main(int argc, char **argv) {
-	if (argc < 2) {
-		std::println("usage: shogi_tests <zobrist_params.bin>");
+	if (argc < 3) {
+		std::println("usage: shogi_tests <zobrist_params.bin> <test_data_dir>");
 		return 2;
 	}
 
@@ -20,6 +20,7 @@ int main(int argc, char **argv) {
 	run_evaluator_tests();
 	run_eval_cache_tests();
 	run_usi_protocol_tests();
+	run_nnue_tests(argv[2]);
 
 	std::println("{} ({} failures)", failure_count() == 0 ? "ALL PASS" : "SOME FAILED", failure_count());
 	return failure_count() == 0 ? 0 : 1;

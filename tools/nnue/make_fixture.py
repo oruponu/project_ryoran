@@ -7,6 +7,7 @@ from pathlib import Path
 import cshogi
 
 from netfile import random_net, write_net
+from features import active_features
 from reference import evaluate
 
 PAWNS_19_SFEN = "4k4/9/9/9/9/9/9/9/4K4 b 19P 1"
@@ -55,10 +56,15 @@ def main():
     write_net(args.out / "nnue_random.bin", net)
     board = cshogi.Board()
     lines = []
+    feature_lines = []
     for sfen in sfens:
         board.set_sfen(sfen)
         lines.append(f"{evaluate(net, board)}")
+        columns = [" ".join(map(str, sorted(active_features(board, p)))) for p in (cshogi.BLACK, cshogi.WHITE)]
+        feature_lines.append("\t".join([sfen, *columns]))
     (args.out / "nnue_expected.txt").write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
+
+    (args.out / "nnue_features.txt").write_text("\n".join(feature_lines) + "\n", encoding="utf-8", newline="\n")
 
     gote = sum(s.split()[1] == "w" for s in sfens)
     hands = sum(s.split()[2] != "-" for s in sfens)

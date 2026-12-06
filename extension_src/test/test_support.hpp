@@ -3,6 +3,7 @@
 #include "ai_player.hpp"
 #include "board_state.hpp"
 #include <cstdint>
+#include <filesystem>
 #include <optional>
 #include <string>
 #include <vector>
@@ -117,3 +118,4 @@ void run_evaluator_tests();
 void run_eval_cache_tests();
 void run_transposition_table_tests();
 void run_usi_protocol_tests();
+void run_nnue_tests(const std::filesystem::path &data_dir);

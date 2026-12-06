@@ -44,8 +44,8 @@ if env["platform"] == "windows":
     test_program = test_env.Program("build/test/shogi_tests", test_sources)
     test_run = test_env.Command(
         "build/test/run",
-        [test_program, File("../assets/data/zobrist_params.bin")],
-        '"${SOURCES[0].abspath}" "${SOURCES[1].abspath}"',
+        [test_program, File("../assets/data/zobrist_params.bin"), Dir("test/data")],
+        '"${SOURCES[0].abspath}" "${SOURCES[1].abspath}" "${SOURCES[2].abspath}"',
     )
     test_env.AlwaysBuild(test_run)
     Alias("tests", test_run)
