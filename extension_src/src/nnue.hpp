@@ -36,6 +36,9 @@ public:
 	[[nodiscard]] static bool load(std::span<const uint8_t> data);
 	[[nodiscard]] static bool is_loaded();
 	static void refresh(const BoardState &board, Accumulator &acc);
+	// board is the position after undo.move; parent is the accumulator of the position before it.
+	static void update(const BoardState &board, const Shogi::UndoInfo &undo, const Accumulator &parent,
+			Accumulator &acc);
 	// Centipawns from the side to move, clamped to +-MAX_EVAL.
 	[[nodiscard]] static int evaluate(const BoardState &board, const Accumulator &acc);
 	[[nodiscard]] static int evaluate(const BoardState &board);

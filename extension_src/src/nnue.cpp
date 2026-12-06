@@ -193,6 +193,65 @@ void Nnue::refresh(const BoardState &board, Accumulator &acc) {
 	}
 }
 
+void Nnue::update(const BoardState &board, const Shogi::UndoInfo &undo, const Accumulator &parent, Accumulator &acc) {
+	const Shogi::Move &move = undo.move;
+	Turn mover = Shogi::opponent(board.get_turn_to_move());
+	Turn opponent_turn = board.get_turn_to_move();
+	int to_index = Shogi::to_index(move.to_col, move.to_row);
+	const Cell &moved = board.get_cell(to_index);
+
+	std::array<int, 6> removed;
+	std::array<int, 6> added;
+	int removed_count = 0;
+	int added_count = 0;
+	std::memcpy(&acc, &parent, sizeof(acc));
+
+	for (Turn perspective : { Turn::SENTE, Turn::GOTE }) {
+		removed_count = 0;
+		added_count = 0;
+		auto remove = [&](int feature) {
+			if (feature >= 0) {
+				removed[removed_count++] = feature;
+			}
+		};
+		auto add = [&](int feature) {
+			if (feature >= 0) {
+				added[added_count++] = feature;
+			}
+		};
+
+		add(board_feature(perspective, moved, to_index));
+		if (move.is_drop) {
+			int count_before = board.get_hand_count(mover, move.piece_type) + 1;
+			remove(hand_feature(perspective, mover, move.piece_type, count_before));
+		} else {
+			bool was_promoted = moved.is_promoted && !move.is_promotion;
+			int from_index = Shogi::to_index(move.from_col, move.from_row);
+			remove(board_feature(perspective, Cell(moved.piece_type, mover, was_promoted), from_index));
+			if (undo.captured_type != PieceType::EMPTY) {
+				Cell captured(undo.captured_type, opponent_turn, undo.captured_promoted);
+				remove(board_feature(perspective, captured, to_index));
+				int count_after = board.get_hand_count(mover, undo.captured_type);
+				add(hand_feature(perspective, mover, undo.captured_type, count_after));
+			}
+		}
+
+		int16_t *values = acc.values[std::to_underlying(perspective)];
+		for (int i = 0; i < removed_count; ++i) {
+			const int16_t *weights = net.ft_weight[removed[i]];
+			for (int element = 0; element < FT_SIZE; ++element) {
+				values[element] = static_cast<int16_t>(values[element] - weights[element]);
+			}
+		}
+		for (int i = 0; i < added_count; ++i) {
+			const int16_t *weights = net.ft_weight[added[i]];
+			for (int element = 0; element < FT_SIZE; ++element) {
+				values[element] = static_cast<int16_t>(values[element] + weights[element]);
+			}
+		}
+	}
+}
+
 int Nnue::evaluate(const BoardState &board, const Accumulator &acc) {
 	Turn turn = board.get_turn_to_move();
 	const int16_t *own = acc.values[std::to_underlying(turn)];

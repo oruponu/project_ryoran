@@ -1,7 +1,9 @@
+#include "move_generator.hpp"
 #include "nnue.hpp"
 #include "test_support.hpp"
 #include <algorithm>
 #include <array>
+#include <cstring>
 #include <filesystem>
 #include <format>
 #include <fstream>
@@ -210,6 +212,173 @@ void test_nnue_clamp(const std::filesystem::path &data_dir) {
 	check(Nnue::load(load_fixture_bytes(data_dir)), "nnue: restore fixture");
 }
 
+struct MoveKinds {
+	int checked = 0;
+	int captures = 0;
+	int promoted_captures = 0;
+	int promotions = 0;
+	int promoted_moves = 0;
+	int drops = 0;
+	int king_moves = 0;
+	int gote_moves = 0;
+	int hand_to_cap = 0;
+};
+
+bool update_matches(BoardState &board, const Nnue::Accumulator &parent, const Move &move, MoveKinds &kinds,
+		Nnue::Accumulator &child) {
+	const Shogi::UndoInfo undo = board.apply_move(move);
+	Nnue::update(board, undo, parent, child);
+	Nnue::Accumulator expected;
+	Nnue::refresh(board, expected);
+
+	++kinds.checked;
+	if (undo.captured_type != PieceType::EMPTY) {
+		++kinds.captures;
+		kinds.promoted_captures += undo.captured_promoted;
+		Turn mover = Shogi::opponent(board.get_turn_to_move());
+		kinds.hand_to_cap +=
+				undo.captured_type == PieceType::PAWN && board.get_hand_count(mover, PieceType::PAWN) == 18;
+	}
+	kinds.promotions += move.is_promotion;
+	kinds.promoted_moves +=
+			!move.is_drop && !move.is_promotion && board.get_cell({ move.to_col, move.to_row }).is_promoted;
+	kinds.drops += move.is_drop;
+	kinds.king_moves += move.piece_type == PieceType::KING;
+	kinds.gote_moves += board.get_turn_to_move() == Turn::SENTE;
+
+	board.undo_move(undo);
+	return std::memcmp(&child, &expected, sizeof(expected)) == 0;
+}
+
+bool update_matches_from(BoardState &board, MoveKinds &kinds) {
+	constexpr int GRANDCHILD_MOVE_LIMIT = 4;
+
+	Nnue::Accumulator parent;
+	Nnue::refresh(board, parent);
+	Shogi::MoveList move_list;
+	MoveGenerator::get_legal_moves(board, move_list);
+	bool all_match = true;
+	for (const Move &move : move_list) {
+		Nnue::Accumulator child;
+		all_match = update_matches(board, parent, move, kinds, child) && all_match;
+
+		const Shogi::UndoInfo undo = board.apply_move(move);
+		Shogi::MoveList child_moves;
+		MoveGenerator::get_legal_moves(board, child_moves);
+		for (int index = 0; index < child_moves.size() && index < GRANDCHILD_MOVE_LIMIT; ++index) {
+			Nnue::Accumulator grandchild;
+			all_match = update_matches(board, child, child_moves[index], kinds, grandchild) && all_match;
+		}
+		board.undo_move(undo);
+	}
+	return all_match;
+}
+
+bool find_move(BoardState &board, bool is_drop, PieceType piece_type, Move &found) {
+	Shogi::MoveList move_list;
+	MoveGenerator::get_legal_moves(board, move_list);
+	for (const Move &move : move_list) {
+		if (move.is_drop == is_drop && move.piece_type == piece_type && (is_drop || move.is_capture)) {
+			found = move;
+			return true;
+		}
+	}
+	return false;
+}
+
+void test_incremental(const std::filesystem::path &data_dir) {
+	check(Nnue::load(load_fixture_bytes(data_dir)), "nnue: reload fixture for incremental");
+	MoveKinds kinds;
+	bool all_match = true;
+	std::vector<BoardState> positions = collect_playout_positions();
+	for (BoardState &board : positions) {
+		all_match = update_matches_from(board, kinds) && all_match;
+	}
+
+	std::ifstream sfens(data_dir / "nnue_positions.sfen");
+	std::string sfen;
+	while (std::getline(sfens, sfen)) {
+		std::optional<BoardState> board = BoardState::from_sfen(sfen);
+		if (board) {
+			all_match = update_matches_from(*board, kinds) && all_match;
+		}
+	}
+
+	const char *extra_sfens[] = {
+		"4k4/9/9/9/4p4/4R4/9/9/4K4 b 17P 1",
+		"4k4/9/9/9/4P4/4r4/9/9/4K4 w 17p 1",
+		"4k4/9/+P1+r3+b2/2S6/4P4/9/9/4L4/4K4 b GN 1",
+		"4k4/4l4/9/9/4p4/6s2/2+B3+R1+p/9/4K4 w gn 1",
+	};
+	for (const char *extra : extra_sfens) {
+		std::optional<BoardState> board = BoardState::from_sfen(extra);
+		check(board.has_value(), "nnue: incremental extra sfen parses");
+		if (board) {
+			all_match = update_matches_from(*board, kinds) && all_match;
+		}
+	}
+
+	check(all_match, "nnue: incremental matches refresh");
+	check(kinds.checked > 0, "nnue: incremental move kinds covers moves");
+	check(kinds.captures > 0, "nnue: incremental move kinds covers captures");
+	check(kinds.promoted_captures > 0, "nnue: incremental move kinds covers promoted captures");
+	check(kinds.promotions > 0, "nnue: incremental move kinds covers promotions");
+	check(kinds.promoted_moves > 0, "nnue: incremental move kinds covers promoted piece moves");
+	check(kinds.drops > 0, "nnue: incremental move kinds covers drops");
+	check(kinds.king_moves > 0, "nnue: incremental move kinds covers king moves");
+	check(kinds.gote_moves > 0, "nnue: incremental move kinds covers gote moves");
+	check(kinds.hand_to_cap > 0, "nnue: incremental move kinds covers capture to 18 pawns in hand");
+	std::println("nnue: incremental checked {} moves: {} captures, {} promoted captures, {} promotions, "
+				 "{} promoted piece moves, {} drops, {} king moves, {} gote moves, {} captures to 18 pawns",
+			kinds.checked, kinds.captures, kinds.promoted_captures, kinds.promotions, kinds.promoted_moves, kinds.drops,
+			kinds.king_moves, kinds.gote_moves, kinds.hand_to_cap);
+}
+
+void test_incremental_beyond_hand_cap() {
+	MoveKinds kinds;
+
+	std::optional<BoardState> capture_board = BoardState::from_sfen("4k4/9/9/9/4p4/4R4/9/9/4K4 b - 1");
+	check(capture_board.has_value(), "nnue: beyond cap capture sfen parses");
+	if (capture_board) {
+		capture_board->set_hand_count(Turn::SENTE, PieceType::PAWN, 18);
+		Nnue::Accumulator parent;
+		Nnue::refresh(*capture_board, parent);
+		Move move;
+		bool found = find_move(*capture_board, false, PieceType::ROOK, move);
+		check(found, "nnue: beyond cap capture move exists");
+		Nnue::Accumulator child;
+		check(found && update_matches(*capture_board, parent, move, kinds, child),
+				"nnue: incremental beyond hand cap capture 18 to 19");
+	}
+
+	std::optional<BoardState> drop_board = BoardState::from_sfen("4k4/9/9/9/9/9/9/9/4K4 b - 1");
+	check(drop_board.has_value(), "nnue: beyond cap drop sfen parses");
+	if (drop_board) {
+		drop_board->set_hand_count(Turn::SENTE, PieceType::PAWN, 19);
+		Nnue::Accumulator parent;
+		Nnue::refresh(*drop_board, parent);
+		Move move;
+		bool found = find_move(*drop_board, true, PieceType::PAWN, move);
+		check(found, "nnue: beyond cap drop move exists");
+		Nnue::Accumulator child;
+		check(found && update_matches(*drop_board, parent, move, kinds, child),
+				"nnue: incremental beyond hand cap drop 19 to 18");
+	}
+
+	std::optional<BoardState> gote_board = BoardState::from_sfen("4k4/9/9/9/4P4/4r4/9/9/4K4 w - 1");
+	check(gote_board.has_value(), "nnue: beyond cap gote sfen parses");
+	if (gote_board) {
+		gote_board->set_hand_count(Turn::GOTE, PieceType::PAWN, 18);
+		Nnue::Accumulator parent;
+		Nnue::refresh(*gote_board, parent);
+		Move move;
+		bool found = find_move(*gote_board, false, PieceType::ROOK, move);
+		Nnue::Accumulator child;
+		check(found && update_matches(*gote_board, parent, move, kinds, child),
+				"nnue: incremental beyond hand cap gote capture 18 to 19");
+	}
+}
+
 } // namespace
 
 void run_nnue_tests(const std::filesystem::path &data_dir) {
@@ -221,4 +390,6 @@ void run_nnue_tests(const std::filesystem::path &data_dir) {
 	test_reject_bad_files(data_dir);
 	test_nnue_matches_python(data_dir);
 	test_nnue_clamp(data_dir);
+	test_incremental(data_dir);
+	test_incremental_beyond_hand_cap();
 }
