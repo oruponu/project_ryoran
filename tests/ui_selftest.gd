@@ -32,9 +32,6 @@ func _check_theme_images() -> void:
 	_expect("墨の面: 中央は墨", _near(frame.get_pixel(12, 12), WaTheme.SUMI))
 	_expect("墨の面: 外周から 7px 内側に和紙色の罫を描く", _near(frame.get_pixel(12, 7), WaTheme.SUMI.blend(Color(WaTheme.WASHI, 0.25))))
 	_expect("墨の面: 角は透明", frame.get_pixel(0, 0).a == 0.0)
-	var active := WaTheme.frame_image(WaTheme.SUMI_ACTIVE, WaTheme.SHU)
-	_expect("手番の札: 左端 7px が朱", _near(active.get_pixel(3, 12), WaTheme.SHU) and _near(active.get_pixel(6, 12), WaTheme.SHU))
-	_expect("手番の札: 中央は明るい墨", _near(active.get_pixel(12, 12), WaTheme.SUMI_ACTIVE))
 
 	var top := Color("403832")
 	var bottom := Color("2b2622")
@@ -53,7 +50,6 @@ func _check_theme_images() -> void:
 func _check_theme() -> void:
 	var theme := WaTheme.create()
 	_expect("テーマ: 朱の木札は Button の変種", theme.get_type_variation_base(&"DangerButton") == &"Button")
-	_expect("テーマ: 手番の札は PanelContainer の変種", theme.get_type_variation_base(&"TurnCardActive") == &"PanelContainer")
 	_expect("テーマ: 書体は設定しない", not theme.has_default_font())
 	var normal: StyleBoxTexture = theme.get_stylebox(&"normal", &"Button")
 	var disabled: StyleBoxTexture = theme.get_stylebox(&"disabled", &"Button")

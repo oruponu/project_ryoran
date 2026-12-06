@@ -4,7 +4,6 @@ extends RefCounted
 
 
 const SUMI = Color("2b2622")
-const SUMI_ACTIVE = Color("3d3732")
 const SUMI_EDGE = Color("14110f")
 const WASHI = Color("fbf8f0")
 const SUB_TEXT = Color("c9c0b4")
@@ -18,7 +17,6 @@ const FRAME_SIZE = 24
 const FRAME_RULE_INSET = 7
 const FRAME_RULE_WIDTH = 2
 const FRAME_RULE_ALPHA = 0.25
-const FRAME_BAND_WIDTH = 7
 const FRAME_CORNER_RADIUS = 3.0
 const FRAME_TEXTURE_MARGIN = 10.0
 
@@ -43,7 +41,7 @@ static func create() -> Theme:
 	return theme
 
 
-static func frame_image(face: Color, band: Color = Color(0, 0, 0, 0)) -> Image:
+static func frame_image(face: Color) -> Image:
 	var image := Image.create_empty(FRAME_SIZE, FRAME_SIZE, false, Image.FORMAT_RGBA8)
 	var rule := face.blend(Color(WASHI, FRAME_RULE_ALPHA))
 	var near := FRAME_RULE_INSET
@@ -61,8 +59,6 @@ static func frame_image(face: Color, band: Color = Color(0, 0, 0, 0)) -> Image:
 			)
 			if on_rule:
 				color = rule
-			if band.a > 0.0 and x < FRAME_BAND_WIDTH:
-				color = band
 			image.set_pixel(x, y, color)
 	return image
 
@@ -158,9 +154,9 @@ static func _add_buttons(theme: Theme) -> void:
 	})
 
 
-static func _frame_box(face: Color, band: Color = Color(0, 0, 0, 0)) -> StyleBoxTexture:
+static func _frame_box(face: Color) -> StyleBoxTexture:
 	var box := StyleBoxTexture.new()
-	box.texture = ImageTexture.create_from_image(frame_image(face, band))
+	box.texture = ImageTexture.create_from_image(frame_image(face))
 	box.texture_margin_left = FRAME_TEXTURE_MARGIN
 	box.texture_margin_right = FRAME_TEXTURE_MARGIN
 	box.texture_margin_top = FRAME_TEXTURE_MARGIN
@@ -205,11 +201,6 @@ static func _add_panels(theme: Theme) -> void:
 	var panel := _frame_box(SUMI)
 	_set_card_margins(panel)
 	theme.set_stylebox(&"panel", &"PanelContainer", panel)
-
-	theme.set_type_variation(&"TurnCardActive", &"PanelContainer")
-	var active := _frame_box(SUMI_ACTIVE, SHU)
-	_set_card_margins(active)
-	theme.set_stylebox(&"panel", &"TurnCardActive", active)
 
 	theme.set_type_variation(&"DialogPanel", &"PanelContainer")
 	var dialog := _frame_box(SUMI)
