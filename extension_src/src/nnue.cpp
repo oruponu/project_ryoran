@@ -1,5 +1,10 @@
 #include "nnue.hpp"
+#include <algorithm>
+#include <cstdlib>
+#include <cstring>
+#include <functional>
 #include <utility>
+#include <vector>
 
 using Shogi::PieceType;
 using Shogi::Turn;
@@ -70,4 +75,164 @@ int Nnue::active_features(const BoardState &board, Turn perspective, std::array<
 		}
 	}
 	return count;
+}
+
+namespace {
+
+constexpr int X_SIZE = 2 * Nnue::FT_SIZE;
+constexpr size_t HEADER_SIZE = 32;
+constexpr size_t FILE_SIZE = HEADER_SIZE + (Nnue::FT_SIZE * 2) +
+		(static_cast<size_t>(Nnue::FEATURE_COUNT) * Nnue::FT_SIZE * 2) + (Nnue::L1_SIZE * 4) +
+		(Nnue::L1_SIZE * X_SIZE) + (Nnue::L2_SIZE * 4) + (Nnue::L2_SIZE * Nnue::L1_SIZE) + 4 + Nnue::L2_SIZE;
+constexpr int32_t ACC_LIMIT = 32767;
+constexpr int32_t BIAS_LIMIT = 1 << 30;
+
+struct NetData {
+	int16_t ft_bias[Nnue::FT_SIZE];
+	int16_t ft_weight[Nnue::FEATURE_COUNT][Nnue::FT_SIZE];
+	int32_t b1[Nnue::L1_SIZE];
+	int8_t w1[Nnue::L1_SIZE][X_SIZE];
+	int32_t b2[Nnue::L2_SIZE];
+	int8_t w2[Nnue::L2_SIZE][Nnue::L1_SIZE];
+	int32_t b3;
+	int8_t w3[Nnue::L2_SIZE];
+	int32_t out_num;
+	int32_t out_den;
+};
+
+NetData net;
+bool net_loaded = false;
+
+template <typename T>
+const uint8_t *read_array(const uint8_t *source, T *destination, size_t count) {
+	std::memcpy(destination, source, count * sizeof(T));
+	return source + count * sizeof(T);
+}
+
+bool within_bias_limit(const int32_t *values, int count) {
+	return std::ranges::all_of(std::span(values, count),
+			[](int32_t value) { return std::abs(static_cast<int64_t>(value)) <= BIAS_LIMIT; });
+}
+
+bool within_accumulator_bound(const NetData &candidate) {
+	std::vector<int32_t> magnitudes(Nnue::FEATURE_COUNT);
+	for (int element = 0; element < Nnue::FT_SIZE; ++element) {
+		for (int feature = 0; feature < Nnue::FEATURE_COUNT; ++feature) {
+			magnitudes[feature] = std::abs(static_cast<int32_t>(candidate.ft_weight[feature][element]));
+		}
+		std::ranges::nth_element(magnitudes, magnitudes.begin() + Nnue::MAX_ACTIVE, std::greater<>());
+		int64_t worst = std::abs(static_cast<int32_t>(candidate.ft_bias[element]));
+		for (int i = 0; i < Nnue::MAX_ACTIVE; ++i) {
+			worst += magnitudes[i];
+		}
+		if (worst > ACC_LIMIT) {
+			return false;
+		}
+	}
+	return true;
+}
+
+} // namespace
+
+bool Nnue::load(std::span<const uint8_t> data) {
+	if (data.size() != FILE_SIZE || std::memcmp(data.data(), "RYNN", 4) != 0) {
+		return false;
+	}
+
+	uint32_t header[5];
+	std::memcpy(header, data.data() + 4, sizeof(header));
+	if (header[0] != 1 || header[1] != FEATURE_COUNT || header[2] != FT_SIZE || header[3] != L1_SIZE ||
+			header[4] != L2_SIZE) {
+		return false;
+	}
+
+	std::vector<NetData> holder(1);
+	NetData &candidate = holder[0];
+	std::memcpy(&candidate.out_num, data.data() + 24, 4);
+	std::memcpy(&candidate.out_den, data.data() + 28, 4);
+	if (candidate.out_den <= 0) {
+		return false;
+	}
+
+	const uint8_t *cursor = data.data() + HEADER_SIZE;
+	cursor = read_array(cursor, candidate.ft_bias, FT_SIZE);
+	cursor = read_array(cursor, &candidate.ft_weight[0][0], static_cast<size_t>(FEATURE_COUNT) * FT_SIZE);
+	cursor = read_array(cursor, candidate.b1, L1_SIZE);
+	cursor = read_array(cursor, &candidate.w1[0][0], L1_SIZE * X_SIZE);
+	cursor = read_array(cursor, candidate.b2, L2_SIZE);
+	cursor = read_array(cursor, &candidate.w2[0][0], L2_SIZE * L1_SIZE);
+	cursor = read_array(cursor, &candidate.b3, 1);
+	read_array(cursor, candidate.w3, L2_SIZE);
+
+	if (!within_bias_limit(candidate.b1, L1_SIZE) || !within_bias_limit(candidate.b2, L2_SIZE) ||
+			!within_bias_limit(&candidate.b3, 1) || !within_accumulator_bound(candidate)) {
+		return false;
+	}
+
+	net = candidate;
+	net_loaded = true;
+	return true;
+}
+
+bool Nnue::is_loaded() {
+	return net_loaded;
+}
+
+void Nnue::refresh(const BoardState &board, Accumulator &acc) {
+	std::array<int, MAX_ACTIVE> features;
+	for (Turn perspective : { Turn::SENTE, Turn::GOTE }) {
+		int16_t *values = acc.values[std::to_underlying(perspective)];
+		std::memcpy(values, net.ft_bias, sizeof(net.ft_bias));
+		int count = active_features(board, perspective, features);
+		for (int i = 0; i < count; ++i) {
+			const int16_t *weights = net.ft_weight[features[i]];
+			for (int element = 0; element < FT_SIZE; ++element) {
+				values[element] = static_cast<int16_t>(values[element] + weights[element]);
+			}
+		}
+	}
+}
+
+int Nnue::evaluate(const BoardState &board, const Accumulator &acc) {
+	Turn turn = board.get_turn_to_move();
+	const int16_t *own = acc.values[std::to_underlying(turn)];
+	const int16_t *opponent = acc.values[1 - std::to_underlying(turn)];
+
+	int32_t x[X_SIZE];
+	for (int i = 0; i < FT_SIZE; ++i) {
+		x[i] = std::clamp<int32_t>(own[i], 0, 127);
+		x[FT_SIZE + i] = std::clamp<int32_t>(opponent[i], 0, 127);
+	}
+
+	int32_t y1[L1_SIZE];
+	for (int i = 0; i < L1_SIZE; ++i) {
+		int32_t sum = net.b1[i];
+		for (int j = 0; j < X_SIZE; ++j) {
+			sum += net.w1[i][j] * x[j];
+		}
+		y1[i] = std::clamp(sum >> 6, 0, 127);
+	}
+
+	int32_t y2[L2_SIZE];
+	for (int i = 0; i < L2_SIZE; ++i) {
+		int32_t sum = net.b2[i];
+		for (int j = 0; j < L1_SIZE; ++j) {
+			sum += net.w2[i][j] * y1[j];
+		}
+		y2[i] = std::clamp(sum >> 6, 0, 127);
+	}
+
+	int32_t out = net.b3;
+	for (int i = 0; i < L2_SIZE; ++i) {
+		out += net.w3[i] * y2[i];
+	}
+
+	int64_t centipawns = static_cast<int64_t>(out) * net.out_num / net.out_den;
+	return static_cast<int>(std::clamp<int64_t>(centipawns, -MAX_EVAL, MAX_EVAL));
+}
+
+int Nnue::evaluate(const BoardState &board) {
+	Accumulator acc;
+	refresh(board, acc);
+	return evaluate(board, acc);
 }

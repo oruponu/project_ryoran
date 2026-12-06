@@ -3,6 +3,8 @@
 #include "board_state.hpp"
 #include "shogi_utils.hpp"
 #include <array>
+#include <cstdint>
+#include <span>
 
 class Nnue {
 public:
@@ -11,6 +13,11 @@ public:
 	static constexpr int L1_SIZE = 32;
 	static constexpr int L2_SIZE = 32;
 	static constexpr int MAX_ACTIVE = 157;
+	static constexpr int MAX_EVAL = 50000;
+
+	struct Accumulator {
+		alignas(32) int16_t values[2][FT_SIZE];
+	};
 
 	static constexpr int BOARD_FEATURE_COUNT = 2 * 14 * Shogi::BOARD_SIZE;
 	static constexpr int HAND_PER_SIDE = 38;
@@ -24,4 +31,12 @@ public:
 	[[nodiscard]] static int hand_feature(Shogi::Turn perspective, Shogi::Turn owner, Shogi::PieceType piece_type,
 			int kth);
 	static int active_features(const BoardState &board, Shogi::Turn perspective, std::array<int, MAX_ACTIVE> &out);
+
+	// Returns false and keeps the loaded net when the data is not a loadable net.
+	[[nodiscard]] static bool load(std::span<const uint8_t> data);
+	[[nodiscard]] static bool is_loaded();
+	static void refresh(const BoardState &board, Accumulator &acc);
+	// Centipawns from the side to move, clamped to +-MAX_EVAL.
+	[[nodiscard]] static int evaluate(const BoardState &board, const Accumulator &acc);
+	[[nodiscard]] static int evaluate(const BoardState &board);
 };
