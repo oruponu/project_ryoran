@@ -387,12 +387,11 @@ func _check_arrows_follow_analysis() -> void:
 	main._show_hint_arrows()
 	_expect("矢印: 持っていない駒を打つ手を飛ばしても順位は候補の順位のまま", main.board._hint_arrows.size() == 1 and main.board._hint_arrows[0].rank == 2)
 
-	var config = root.get_node("GameConfig")
 	var pawn: PieceState = main.game_state.get_piece(2, 6)
 	main._hint_moves.assign([_move(0.60)])
 	main._show_hint_arrows()
 	var arrow: HintArrow = main.board._hint_arrows[0]
-	_expect("矢印: 盤上の手は駒を持っていなければマスの中心から伸びる", arrow._from == config.cell_to_position(2, 6))
+	_expect("矢印: 盤上の手は駒を持っていなければマスの中心から伸びる", arrow._from == main.board.cell_to_position(2, 6))
 	main.board_view._node_for(pawn).position = Vector2(300, 300)
 	_expect("矢印: 盤上の手は移動元の駒の位置を始点にする", arrow.source.call() == Vector2(300, 300))
 	main.board_view.place_piece(pawn)

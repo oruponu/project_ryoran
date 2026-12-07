@@ -36,6 +36,8 @@ const CHECK_FILL_COLOR = Color("b8322a40")
 const MARGIN = 22.5
 
 
+var is_flipped: bool = false
+
 var _active_guides: Array[Vector2i] = []
 var _capture_guides: Array[Vector2i] = []
 var _guide_layer: Node2D = null
@@ -49,6 +51,38 @@ var _check_seal: CheckSeal = null
 
 func _ready() -> void:
 	queue_redraw()
+
+
+func set_flipped(flipped: bool) -> void:
+	is_flipped = flipped
+	queue_redraw()
+
+
+func cell_to_position(col: int, row: int) -> Vector2:
+	return _cell_top_left(col, row) + Vector2.ONE * GameConfig.GRID_SIZE / 2.0
+
+
+func position_to_cell(local_pos: Vector2) -> Vector2i:
+	var display := Vector2i(floori(local_pos.x / GameConfig.GRID_SIZE), floori(local_pos.y / GameConfig.GRID_SIZE))
+	return _flip_coord(display)
+
+
+func col_label(display_col: int) -> String:
+	return GameConfig.COL_LABELS[GameConfig.BOARD_COLS - 1 - display_col if is_flipped else display_col]
+
+
+func row_label(display_row: int) -> String:
+	return GameConfig.ROW_LABELS[GameConfig.BOARD_ROWS - 1 - display_row if is_flipped else display_row]
+
+
+func _flip_coord(coord: Vector2i) -> Vector2i:
+	if not is_flipped:
+		return coord
+	return Vector2i(GameConfig.BOARD_COLS - 1 - coord.x, GameConfig.BOARD_ROWS - 1 - coord.y)
+
+
+func _cell_top_left(col: int, row: int) -> Vector2:
+	return Vector2(_flip_coord(Vector2i(col, row)) * GameConfig.GRID_SIZE)
 
 
 func _draw() -> void:
@@ -97,13 +131,13 @@ func _draw_coordinates() -> void:
 	var offset_x := 3
 
 	for col in range(GameConfig.BOARD_COLS):
-		var text := GameConfig.COL_LABELS[col]
+		var text := col_label(col)
 		var pos_x := col * GameConfig.GRID_SIZE
 		var pos := Vector2(pos_x, offset_y)
 		draw_string(font, pos, text, HORIZONTAL_ALIGNMENT_CENTER, GameConfig.GRID_SIZE, font_size, TEXT_COLOR)
 
 	for row in range(GameConfig.BOARD_ROWS):
-		var text := GameConfig.ROW_LABELS[row]
+		var text := row_label(row)
 		var pos_x := GameConfig.BOARD_COLS * GameConfig.GRID_SIZE + offset_x
 		var cell_center_y := row * GameConfig.GRID_SIZE + (GameConfig.GRID_SIZE / 2.0) + (font_size / 3.0)
 		var pos := Vector2(pos_x, cell_center_y)
@@ -140,7 +174,7 @@ func clear_guides() -> void:
 func _draw_guides() -> void:
 	var half := Vector2(GameConfig.GRID_SIZE, GameConfig.GRID_SIZE) / 2.0
 	for coord in _active_guides:
-		var center := Vector2(coord * GameConfig.GRID_SIZE) + half
+		var center := cell_to_position(coord.x, coord.y)
 		if coord in _capture_guides:
 			_draw_capture_corners(center, half)
 		else:
@@ -170,7 +204,7 @@ func show_selection(coord: Vector2i) -> void:
 		_selection_rect.draw.connect(_draw_selection)
 		add_child(_selection_rect)
 
-	_selection_rect.position = Vector2(coord * GameConfig.GRID_SIZE)
+	_selection_rect.position = _cell_top_left(coord.x, coord.y)
 	_selection_rect.visible = true
 
 
@@ -207,7 +241,7 @@ func update_last_move_highlight(col: int, row: int) -> void:
 		add_child(_last_move_rect)
 		move_child(_last_move_rect, 0)
 
-	_last_move_rect.position = Vector2(col * GameConfig.GRID_SIZE, row * GameConfig.GRID_SIZE)
+	_last_move_rect.position = _cell_top_left(col, row)
 
 	if _last_move_tween:
 		_last_move_tween.kill()
@@ -239,7 +273,7 @@ func show_check_highlight(col: int, row: int) -> void:
 		if _last_move_rect != null:
 			move_child(_last_move_rect, 0)
 
-	_check_fill.position = Vector2(col * GameConfig.GRID_SIZE, row * GameConfig.GRID_SIZE)
+	_check_fill.position = _cell_top_left(col, row)
 
 
 func clear_check_highlight() -> void:

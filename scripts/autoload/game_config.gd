@@ -22,16 +22,3 @@ const AI_LEVEL_USES_BOOK: Array[bool] = [true, true, false]
 
 var save_path := "user://game.json"
 
-
-func cell_to_position(col: int, row: int) -> Vector2:
-	return Vector2(
-		(col * GRID_SIZE) + (GRID_SIZE / 2.0),
-		(row * GRID_SIZE) + (GRID_SIZE / 2.0)
-	)
-
-
-func position_to_cell(local_pos: Vector2) -> Vector2i:
-	return Vector2i(
-		floori(local_pos.x / GRID_SIZE),
-		floori(local_pos.y / GRID_SIZE)
-	)

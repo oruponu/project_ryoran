@@ -2,6 +2,7 @@ extends SceneTree
 
 
 var _failures := 0
+var _main: Node2D
 
 
 func _initialize() -> void:
@@ -9,6 +10,7 @@ func _initialize() -> void:
 	var scene: PackedScene = load("res://scenes/main/main.tscn")
 	var main: Node2D = scene.instantiate()
 	root.add_child(main)
+	_main = main
 	await process_frame
 
 	_check_input_controller(main)
@@ -39,7 +41,7 @@ func _initialize() -> void:
 
 
 func _cell_position(col: int, row: int) -> Vector2:
-	return root.get_node("GameConfig").cell_to_position(col, row)
+	return _main.board.cell_to_position(col, row)
 
 
 func _expect(label: String, condition: bool) -> void:

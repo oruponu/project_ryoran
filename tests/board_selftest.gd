@@ -23,6 +23,7 @@ func _initialize() -> void:
 	await _check_last_move(main)
 	_check_guides(main)
 	_check_check_highlight(main)
+	_check_flipped_coordinates(main)
 	await _check_check_highlight_in_one_frame()
 	await _check_check_seal()
 
@@ -216,6 +217,28 @@ func _check_check_highlight(main: Node2D) -> void:
 	main.board_view.rebuild()
 	_expect("王手のマス: 盤を作り直すと消える", board._check_fill == null)
 	board.clear_overlays()
+
+
+func _check_flipped_coordinates(main: Node2D) -> void:
+	var board: Board = main.board
+	_expect("盤の数字: 反転前は筋を左から９…１、段を上から一…九の順に描く", board.col_label(0) == "９" and board.row_label(0) == "一")
+	_expect("マスの位置: 反転前はマス (0, 0) の中心を左上に置く", board.cell_to_position(0, 0) == Vector2(35, 35))
+	board.set_flipped(true)
+	_expect("盤の数字: 反転時は筋を左から１…９の順に描く", board.col_label(0) == "１" and board.col_label(8) == "９")
+	_expect("盤の数字: 反転時は段を上から九…一の順に描く", board.row_label(0) == "九" and board.row_label(8) == "一")
+	_expect("マスの位置: 反転時はマスの中心を盤の中央について点対称の位置に置く", board.cell_to_position(2, 6) == Vector2(455, 175))
+	_expect("マスの位置: 反転時は位置からマスへの変換も点対称にする", board.position_to_cell(Vector2(455, 175)) == Vector2i(2, 6))
+	var outside := board.position_to_cell(Vector2(-10, -10))
+	_expect("マスの位置: 反転時も盤外の位置は盤外のマスとして返す", outside.x < 0 or outside.x >= 9 or outside.y < 0 or outside.y >= 9)
+	board.update_last_move_highlight(2, 5)
+	_expect("最終手のハイライト: 反転時は点対称のマスに置く", board._last_move_rect.position == Vector2(420, 210))
+	board.show_check_highlight(4, 8)
+	_expect("王手のマス: 反転時は塗りを点対称のマスに置く", board._check_fill.position == Vector2(280, 0))
+	board.show_selection(Vector2i(2, 6))
+	_expect("選択枠: 反転時は点対称のマスに置く", board._selection_rect.position == Vector2(420, 140))
+	board.clear_overlays()
+	board.set_flipped(false)
+	_expect("マスの位置: 反転を解除するとマスの中心を元の位置に戻す", board.cell_to_position(2, 6) == Vector2(175, 455))
 
 
 func _is_check_fill_between(board: Board) -> bool:

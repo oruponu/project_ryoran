@@ -55,7 +55,7 @@ func _spawn_piece_for(state: PieceState) -> void:
 	_board.add_child(piece)
 	piece.state = state
 	piece.refresh_display()
-	piece.position = GameConfig.cell_to_position(state.current_col, state.current_row)
+	piece.position = _board.cell_to_position(state.current_col, state.current_row)
 	_register(state, piece)
 
 
@@ -91,7 +91,7 @@ func release(state: PieceState, immediate: bool = false) -> void:
 	if state.is_in_hand():
 		_stand_for(state).update_layout(immediate)
 	else:
-		piece.position = GameConfig.cell_to_position(state.current_col, state.current_row)
+		piece.position = _board.cell_to_position(state.current_col, state.current_row)
 
 
 func position_of(state: PieceState) -> Vector2:
@@ -101,7 +101,7 @@ func position_of(state: PieceState) -> Vector2:
 func place_piece(state: PieceState) -> void:
 	var piece := _node_for(state)
 	piece.set_held(false, false)
-	piece.position = GameConfig.cell_to_position(state.current_col, state.current_row)
+	piece.position = _board.cell_to_position(state.current_col, state.current_row)
 
 
 func move_piece(state: PieceState, flips: bool = false) -> Tween:
@@ -131,7 +131,7 @@ func drop_piece(state: PieceState) -> void:
 
 
 func _slide_to_cell(piece: Piece, state: PieceState) -> void:
-	var target := GameConfig.cell_to_position(state.current_col, state.current_row)
+	var target := _board.cell_to_position(state.current_col, state.current_row)
 	var offset := (piece.position - target).abs()
 	var half := GameConfig.GRID_SIZE / 2.0
 	if offset.x <= half and offset.y <= half:
@@ -157,7 +157,7 @@ func revive_piece(state: PieceState) -> void:
 	piece.visible = true
 	piece.refresh_display()
 
-	piece.position = GameConfig.cell_to_position(state.current_col, state.current_row)
+	piece.position = _board.cell_to_position(state.current_col, state.current_row)
 
 	if source_stand is PieceStand:
 		source_stand.update_layout(true)
