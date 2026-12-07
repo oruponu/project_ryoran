@@ -172,6 +172,15 @@ func _check_turn_card() -> void:
 	_expect("手番の札: 後手の印は「後」で名前は「AI」", gote.seal_label.text == "後" and gote.name_label.text == "AI")
 	gote.set_active(true)
 	_expect("手番の札: AI の手番では「考え中…」を表示する", gote.status_label.visible and gote.status_label.text == "考え中…")
+	gote.set_level_name("ふつう")
+	await process_frame
+	_expect("手番の札: 後手は名前の右に強さの「ふつう」を表示する", gote.level_label.visible and gote.level_label.text == "ふつう")
+	_expect("手番の札: 強さと 2 行目を出しても高さ 80px に収まる", gote.get_combined_minimum_size().y <= 80.0)
+	_expect("手番の札: 強さと 2 行目を出しても縦長の画面の幅 190px に収まる", gote.get_combined_minimum_size().x <= 190.0)
+	gote.set_active(false)
+	_expect("手番の札: 手番でなくなっても強さは表示したままにする", gote.level_label.visible)
+	sente.set_level_name("ふつう")
+	_expect("手番の札: 先手には強さを表示しない", not sente.level_label.visible)
 
 	sente.queue_free()
 	gote.queue_free()

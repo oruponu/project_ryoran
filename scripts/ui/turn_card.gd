@@ -6,6 +6,7 @@ extends PanelContainer
 const SEAL_SIZE = Vector2(38, 38)
 const SEPARATION = 14
 const TEXT_SEPARATION = -4
+const NAME_SEPARATION = 8
 const HIGHLIGHT_INSET = 10.0
 
 
@@ -14,12 +15,15 @@ const HIGHLIGHT_INSET = 10.0
 var is_active: bool = false
 var seal_label: Label
 var name_label: Label
+var level_label: Label
 var status_label: Label
+
+var _is_ai: bool = false
 
 
 func _ready() -> void:
 	theme_type_variation = &"TurnCard"
-	var is_ai := is_gote == GameConfig.AI_IS_GOTE
+	_is_ai = is_gote == GameConfig.AI_IS_GOTE
 
 	seal_label = Label.new()
 	seal_label.theme_type_variation = &"SealGoteLabel" if is_gote else &"SealSenteLabel"
@@ -35,16 +39,26 @@ func _ready() -> void:
 
 	name_label = Label.new()
 	name_label.theme_type_variation = &"TurnCardName"
-	name_label.text = "AI" if is_ai else "あなた"
+	name_label.text = "AI" if _is_ai else "あなた"
+
+	level_label = Label.new()
+	level_label.theme_type_variation = &"TurnCardStatus"
+	level_label.size_flags_vertical = Control.SIZE_SHRINK_END
+	level_label.hide()
+
+	var name_row := HBoxContainer.new()
+	name_row.add_theme_constant_override("separation", NAME_SEPARATION)
+	name_row.add_child(name_label)
+	name_row.add_child(level_label)
 
 	status_label = Label.new()
 	status_label.theme_type_variation = &"TurnCardStatus"
-	status_label.text = "考え中…" if is_ai else "あなたの番"
+	status_label.text = "考え中…" if _is_ai else "あなたの番"
 
 	var text_box := VBoxContainer.new()
 	text_box.add_theme_constant_override("separation", TEXT_SEPARATION)
 	text_box.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	text_box.add_child(name_label)
+	text_box.add_child(name_row)
 	text_box.add_child(status_label)
 
 	var row := HBoxContainer.new()
@@ -65,6 +79,13 @@ func set_active(active: bool) -> void:
 	is_active = active
 	status_label.visible = active
 	queue_redraw()
+
+
+func set_level_name(text: String) -> void:
+	if not _is_ai:
+		return
+	level_label.text = text
+	level_label.show()
 
 
 func highlight_rect() -> Rect2:
