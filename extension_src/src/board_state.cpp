@@ -67,9 +67,8 @@ uint64_t read_u64_le(const uint8_t *p) {
 
 } // namespace
 
-BoardState::BoardState(Turn turn_to_move) : turn_to_move_(turn_to_move), score_(0) {
+BoardState::BoardState(Turn turn_to_move) : turn_to_move_(turn_to_move) {
 	AttackTable::initialize();
-	Evaluator::initialize();
 
 	// 盤面を初期化
 	for (int i = 0; i < Shogi::BOARD_SIZE; ++i) {
@@ -102,7 +101,6 @@ std::optional<BoardState> BoardState::from_sfen(const std::string &sfen) {
 	board.update_king_position_cache();
 	board.update_pawn_columns_cache();
 	board.zobrist_hash_ = board.calculate_zobrist_hash();
-	board.score_ = Evaluator::calculate_score(board);
 
 	board.build_bitboard();
 	return board;
@@ -497,11 +495,9 @@ Shogi::UndoInfo BoardState::apply_move(const Move &move) {
 	undo.prev_hash = zobrist_hash_;
 	undo.prev_pawn_columns[0] = pawn_columns_[0];
 	undo.prev_pawn_columns[1] = pawn_columns_[1];
-	undo.prev_score = score_;
 
 	Turn turn = turn_to_move_;
 	Turn opponent_turn = Shogi::opponent(turn_to_move_);
-	int sign = (turn == Turn::SENTE) ? 1 : -1;
 
 	int from_index = Shogi::to_index(move.from_col, move.from_row);
 	int to_index = Shogi::to_index(move.to_col, move.to_row);
@@ -518,11 +514,6 @@ Shogi::UndoInfo BoardState::apply_move(const Move &move) {
 	if (move.is_drop) {
 		PieceType piece_type = move.piece_type;
 		int count = hand_[std::to_underlying(turn)][std::to_underlying(piece_type)];
-
-		int hand_value = Shogi::PIECE_VALUES[std::to_underlying(piece_type)][0];
-		int board_score = Shogi::get_piece_score(piece_type, false);
-		board_score = Shogi::apply_board_discount(board_score);
-		score_ += sign * (board_score - hand_value);
 
 		zobrist_hash_ ^= zobrist_hand(turn, piece_type, count);
 		zobrist_hash_ ^= zobrist_hand(turn, piece_type, count - 1);
@@ -541,22 +532,12 @@ Shogi::UndoInfo BoardState::apply_move(const Move &move) {
 	} else {
 		Cell source = get_cell({ move.from_col, move.from_row });
 
-		int from_score = Shogi::get_piece_score(source.piece_type, source.is_promoted);
-		from_score = Shogi::apply_board_discount(from_score);
-		score_ -= sign * from_score;
-
 		int source_is_promoted = source.is_promoted ? 1 : 0;
 		zobrist_hash_ ^= g_zobrist_board[std::to_underlying(turn)][std::to_underlying(source.piece_type)][source_is_promoted]
 										[move.from_col][move.from_row];
 		remove_piece_from_bitboard(from_index, turn, source.piece_type, source.is_promoted);
 
 		if (!target.is_empty()) {
-			int captured_score = Shogi::get_piece_score(target.piece_type, target.is_promoted);
-			captured_score = Shogi::apply_board_discount(captured_score);
-			score_ += sign * captured_score;
-			int hand_value = Shogi::PIECE_VALUES[std::to_underlying(target.piece_type)][0];
-			score_ += sign * hand_value;
-
 			int target_is_promoted = target.is_promoted ? 1 : 0;
 			zobrist_hash_ ^= g_zobrist_board[std::to_underlying(opponent_turn)][std::to_underlying(target.piece_type)]
 											[target_is_promoted][move.to_col][move.to_row];
@@ -570,10 +551,6 @@ Shogi::UndoInfo BoardState::apply_move(const Move &move) {
 		}
 
 		bool is_promoted = move.is_promotion || source.is_promoted;
-
-		int to_score = Shogi::get_piece_score(source.piece_type, is_promoted);
-		to_score = Shogi::apply_board_discount(to_score);
-		score_ += sign * to_score;
 
 		int new_is_promoted = is_promoted ? 1 : 0;
 		zobrist_hash_ ^= g_zobrist_board[std::to_underlying(turn)][std::to_underlying(source.piece_type)][new_is_promoted]
@@ -646,7 +623,6 @@ void BoardState::undo_move(const Shogi::UndoInfo &undo) {
 	pawn_columns_[1] = undo.prev_pawn_columns[1];
 
 	zobrist_hash_ = undo.prev_hash;
-	score_ = undo.prev_score;
 
 	turn_to_move_ = turn;
 }

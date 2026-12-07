@@ -1,7 +1,6 @@
 #pragma once
 
 #include "bitboard.hpp"
-#include "evaluator.hpp"
 #include "shogi_utils.hpp"
 #include <cstdint>
 #include <optional>
@@ -47,7 +46,6 @@ private:
 
 	Shogi::Turn turn_to_move_;
 	uint64_t zobrist_hash_;
-	int score_;
 	std::optional<Shogi::Coord> king_position_[2];
 	uint16_t pawn_columns_[2];
 
@@ -68,7 +66,6 @@ public:
 
 	[[nodiscard]] Shogi::Turn get_turn_to_move() const { return turn_to_move_; }
 	[[nodiscard]] int get_score() const;
-	[[nodiscard]] int get_material_score() const { return score_; }
 
 	[[nodiscard]] bool operator==(const BoardState &other) const {
 		if (turn_to_move_ != other.turn_to_move_) {

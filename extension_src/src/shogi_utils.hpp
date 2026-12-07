@@ -50,16 +50,6 @@ constexpr std::array<std::array<int, 2>, PIECE_TYPE_COUNT> PIECE_VALUES = { {
 		{ 90, 540 }, // PAWN
 } };
 
-// 盤上の駒の価値を調整
-inline constexpr int apply_board_discount(int score) {
-	return score - (score * 104 / 1024);
-}
-
-inline constexpr int get_piece_score(PieceType piece_type, bool is_promoted) {
-	int piece_type_index = std::to_underlying(piece_type);
-	return PIECE_VALUES[piece_type_index][is_promoted ? 1 : 0];
-}
-
 inline constexpr int to_index(int col, int row) {
 	return col * BOARD_ROWS + row;
 }
@@ -132,9 +122,8 @@ struct UndoInfo {
 	bool captured_promoted;
 	uint64_t prev_hash;
 	uint16_t prev_pawn_columns[2];
-	int prev_score;
 
-	UndoInfo() : captured_type(PieceType::EMPTY), captured_promoted(false), prev_hash(0), prev_score(0) {
+	UndoInfo() : captured_type(PieceType::EMPTY), captured_promoted(false), prev_hash(0) {
 		prev_pawn_columns[0] = 0;
 		prev_pawn_columns[1] = 0;
 	}

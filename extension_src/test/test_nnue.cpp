@@ -330,6 +330,8 @@ void test_incremental(const std::filesystem::path &data_dir) {
 		"4k4/9/9/9/4P4/4r4/9/9/4K4 w 17p 1",
 		"4k4/9/+P1+r3+b2/2S6/4P4/9/9/4L4/4K4 b GN 1",
 		"4k4/4l4/9/9/4p4/6s2/2+B3+R1+p/9/4K4 w gn 1",
+		"9/9/9/9/9/9/9/9/4K4 b G 1",
+		"4k4/9/9/9/9/9/9/9/9 w g 1",
 	};
 	for (const char *extra : extra_sfens) {
 		std::optional<BoardState> board = BoardState::from_sfen(extra);
