@@ -98,6 +98,8 @@ func _check_dialog() -> void:
 	var chosen := [null]
 	var ask_new_game := func() -> void: chosen[0] = await dialogs.request_new_game(current)
 	ask_new_game.call()
+	_expect("選択肢: ダイアログを開いた直後は選んだ語の下線を伸ばしきって描く", dialog.choice_button(0, 0).underline_ratio == 1.0 and dialog.choice_button(1, 0).underline_ratio == 1.0 and dialog.choice_button(2, 1).underline_ratio == 1.0)
+	_expect("選択肢: ダイアログを開いた直後は選んでいない語の下線を描かない", dialog.choice_button(0, 1).underline_ratio == 0.0 and dialog.choice_button(1, 1).underline_ratio == 0.0 and dialog.choice_button(2, 0).underline_ratio == 0.0 and dialog.choice_button(2, 2).underline_ratio == 0.0)
 	var names := func(row: int, count: int) -> Array: return range(count).map(func(i: int) -> String: return dialog.choice_button(row, i).text)
 	var choice_buttons: Array[Button] = [dialog.choice_button(0, 0), dialog.choice_button(0, 1), dialog.choice_button(1, 0), dialog.choice_button(1, 1), dialog.choice_button(2, 0), dialog.choice_button(2, 1), dialog.choice_button(2, 2)]
 	dialog.set_min_button_height(80.0)
@@ -142,12 +144,19 @@ func _check_dialog() -> void:
 	ask_new_game.call()
 	dialog.choice_button(1, 1).button_pressed = true
 	dialog.choice_button(0, 1).button_pressed = true
+	dialog.choice_button(0, 1)._tween.custom_step(0.05)
+	dialog.choice_button(0, 0)._tween.custom_step(0.05)
+	_expect("選択肢: 「AIと対局」から「ふたりで対局」に切り替える途中は両方の下線の幅を 0 と語の幅のあいだにする", dialog.choice_button(0, 1).underline_ratio > 0.0 and dialog.choice_button(0, 1).underline_ratio < 1.0 and dialog.choice_button(0, 0).underline_ratio > 0.0 and dialog.choice_button(0, 0).underline_ratio < 1.0)
 	dialog._on_yes_pressed()
 	await process_frame
 	_expect("ダイアログ: 「ふたりで対局」で「はじめる」を押すと先後と強さは隠した段の選択でなく引数の値を返す", chosen[0].opponent == MatchSettings.Opponent.HUMAN and not chosen[0].player_is_gote and chosen[0].ai_level == AiLevel.Level.NORMAL)
 
 	current.opponent = MatchSettings.Opponent.HUMAN
 	ask_new_game.call()
+	_expect("選択肢: 下線が伸び縮みする途中でダイアログを閉じて開き直すと選んだ語の下線を伸ばしきり、ほかの語の下線を消す", dialog.choice_button(0, 1).underline_ratio == 1.0 and dialog.choice_button(0, 0).underline_ratio == 0.0)
+	_expect("選択肢: 下線が伸び縮みする途中でダイアログを閉じて開き直すと伸び縮みを止める", dialog.choice_button(0, 1)._tween == null and dialog.choice_button(0, 0)._tween == null)
+	await create_timer(0.3).timeout
+	_expect("選択肢: 下線が伸び縮みする途中でダイアログを閉じて開き直したあとは時間がたっても下線の幅を変えない", dialog.choice_button(0, 1).underline_ratio == 1.0 and dialog.choice_button(0, 0).underline_ratio == 0.0)
 	_expect("ダイアログ: 引数の対局の形が「ふたりで対局」なら「ふたりで対局」を押した状態にする", dialog.choice_button(0, 1).button_pressed)
 	_expect("ダイアログ: 引数の対局の形が「ふたりで対局」なら先後と強さの段を透明にし、入力を受けない状態にする", _row_hidden(dialog, 1) and _row_hidden(dialog, 2))
 	dialog._on_no_pressed()
@@ -202,6 +211,37 @@ func _check_choice_button() -> void:
 	var line: Rect2 = longest.underline_rect()
 	_expect("選択肢: 下線を語の幅と太さ 3px で描く", is_equal_approx(line.size.x, text_width) and line.size.y == 3.0)
 	_expect("選択肢: 下線を文字の下かつ押せる範囲の中に引く", line.position.y > longest.size.y / 2.0 and line.end.y <= longest.size.y and line.position.x >= 0.0 and line.end.x <= longest.size.x)
+	_expect("選択肢: 下線は 0.15 秒で伸びて 0.1 秒で縮む", ChoiceButton.GROW_SEC == 0.15 and ChoiceButton.SHRINK_SEC == 0.1)
+	_expect("motion_sec: 伸びきるまでと消えるまでの時間は残りの幅に比例する", ChoiceButton.motion_sec(0.0, true) == 0.15 and ChoiceButton.motion_sec(1.0, false) == 0.1 and is_equal_approx(ChoiceButton.motion_sec(0.5, true), 0.075) and is_equal_approx(ChoiceButton.motion_sec(0.5, false), 0.05))
+	var group := ButtonGroup.new()
+	var a := ChoiceButton.new()
+	a.text = "先手"
+	a.button_group = group
+	holder.add_child(a)
+	var b := ChoiceButton.new()
+	b.text = "後手"
+	b.button_group = group
+	holder.add_child(b)
+	await process_frame
+	a.button_pressed = true
+	a.snap_underline()
+	b.snap_underline()
+	_expect("snap_underline: 選んだ語の下線を伸ばしきり、ほかの語の下線を消す", a.underline_ratio == 1.0 and b.underline_ratio == 0.0)
+	b.button_pressed = true
+	_expect("選択肢: 押した直後は下線を伸ばしきらない", b.underline_ratio < 1.0)
+	a._tween.custom_step(0.05)
+	var shrinking := a.underline_ratio
+	a.button_pressed = true
+	var restarted := a.underline_ratio
+	a._tween.custom_step(0.01)
+	_expect("選択肢: 下線が縮む途中で押し直すと途中の幅から伸び直す", shrinking > 0.0 and shrinking < 1.0 and restarted == shrinking and a.underline_ratio > restarted)
+	await create_timer(0.3).timeout
+	_expect("選択肢: 押すと下線を語の幅まで伸ばす", a.underline_ratio == 1.0)
+	_expect("選択肢: ほかの語を押すと下線を消す", b.underline_ratio == 0.0)
+	a.underline_ratio = 0.5
+	var full: Rect2 = a.underline_rect()
+	var half: Rect2 = a.drawn_underline_rect()
+	_expect("選択肢: 伸びる途中の下線は語の中央から左右に同じ幅で描く", is_equal_approx(half.get_center().x, full.get_center().x) and is_equal_approx(half.size.x, full.size.x * 0.5) and half.position.y == full.position.y)
 	holder.queue_free()
 	var bare := ChoiceButton.new()
 	bare.text = "先手"

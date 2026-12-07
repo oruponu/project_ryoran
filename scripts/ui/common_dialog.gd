@@ -108,6 +108,8 @@ func _set_choices(row_labels: Array[String], rows: Array, selected: Array[int]) 
 			if i < choices.size():
 				buttons[i].text = choices[i]
 		buttons[clampi(selected[row], 0, choices.size() - 1)].button_pressed = true
+		for button: ChoiceButton in buttons:
+			button.snap_underline()
 	for row in range(rows.size(), _choice_rows.size()):
 		_choice_rows[row].hide()
 	_is_setting_choices = false
