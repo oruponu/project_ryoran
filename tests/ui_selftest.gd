@@ -89,32 +89,57 @@ func _check_dialog() -> void:
 	dialog._on_no_pressed()
 	dialog.overlay.theme = WaTheme.create()
 	dialog.set_min_button_height(96.0)
+	var current := MatchSettings.new()
+	current.ai_level = AiLevel.Level.NORMAL
 	var chosen := [null]
-	var ask_new_game := func() -> void: chosen[0] = await dialogs.request_new_game(AiLevel.Level.NORMAL)
+	var ask_new_game := func() -> void: chosen[0] = await dialogs.request_new_game(current)
 	ask_new_game.call()
-	_expect("ダイアログ: 強さのボタンもほかのボタンと同じ最小の高さにする", dialog.choice_buttons.size() == 3 and dialog.choice_buttons.all(func(b: Button) -> bool: return b.custom_minimum_size.y == 96.0))
+	var names := func(row: int, count: int) -> Array: return range(count).map(func(i: int) -> String: return dialog.choice_button(row, i).text)
+	var choice_buttons: Array[Button] = [dialog.choice_button(0, 0), dialog.choice_button(0, 1), dialog.choice_button(1, 0), dialog.choice_button(1, 1), dialog.choice_button(2, 0), dialog.choice_button(2, 1), dialog.choice_button(2, 2)]
+	_expect("ダイアログ: 選択肢のボタンもほかのボタンと同じ最小の高さにする", choice_buttons.all(func(b: Button) -> bool: return b.custom_minimum_size.y == 96.0))
 	dialog.set_min_button_height(80.0)
-	_expect("ダイアログ: 最小の高さを変えると強さのボタンも変わる", dialog.choice_buttons.all(func(b: Button) -> bool: return b.custom_minimum_size.y == 80.0))
+	_expect("ダイアログ: 最小の高さを変えると選択肢のボタンにも反映する", choice_buttons.all(func(b: Button) -> bool: return b.custom_minimum_size.y == 80.0))
 	_expect("ダイアログ: 対局をはじめるかを聞くときは「はじめる」を朱の木札にする", dialog.yes_button.theme_type_variation == &"DangerButton")
 	_expect("ダイアログ: 対局をはじめるかを聞くときはボタンを「はじめる」と「はじめない」にする", dialog.message_label.text == "対局をはじめますか？" and dialog.yes_button.text == "はじめる" and dialog.no_button.text == "はじめない")
-	_expect("ダイアログ: 対局をはじめるかを聞くときは強さのボタンを「つよい」「ふつう」「よわい」の順に出す", dialog.choice_buttons.map(func(b: Button) -> String: return b.text) == ["つよい", "ふつう", "よわい"] and dialog.choice_buttons[0].is_visible_in_tree())
-	_expect("ダイアログ: 対局をはじめるかを聞くときは今の強さのボタンを押した状態にする", dialog.choice_buttons[1].button_pressed and not dialog.choice_buttons[0].button_pressed)
+	_expect("ダイアログ: 対局をはじめるかを聞くときは 1 段目に対局の形のボタンを「AIと対局」「ふたりで対局」の順に出す", names.call(0, 2) == ["AIと対局", "ふたりで対局"] and dialog.choice_button(0, 0).is_visible_in_tree())
+	_expect("ダイアログ: 対局をはじめるかを聞くときは 2 段目に先後のボタンを「先手」「後手」の順に出す", names.call(1, 2) == ["先手", "後手"] and dialog.choice_button(1, 0).is_visible_in_tree())
+	_expect("ダイアログ: 対局をはじめるかを聞くときは 3 段目に強さのボタンを「つよい」「ふつう」「よわい」の順に出す", names.call(2, 3) == ["つよい", "ふつう", "よわい"] and dialog.choice_button(2, 0).is_visible_in_tree())
+	_expect("ダイアログ: 対局をはじめるかを聞くときは引数の対局の形・先後・強さのボタンを押した状態にする", dialog.choice_button(0, 0).button_pressed and dialog.choice_button(1, 0).button_pressed and dialog.choice_button(2, 1).button_pressed)
 	var panel: Control = dialog.message_label.get_parent().get_parent()
-	_expect("ダイアログ: 強さのボタンを出しても縦長の画面の幅 720px に収まる", panel.get_combined_minimum_size().x <= 720.0)
-	dialog.choice_buttons[2].button_pressed = true
-	_expect("ダイアログ: 強さのボタンは 1 つだけ押せる", not dialog.choice_buttons[1].button_pressed)
+	_expect("ダイアログ: 3 段のボタンを出しても縦長の画面の幅 720px に収まる", panel.get_combined_minimum_size().x <= 720.0)
+	dialog.choice_button(0, 1).button_pressed = true
+	_expect("ダイアログ: 「ふたりで対局」を押すと先後と強さの段を隠す", not dialog.choice_button(1, 0).is_visible_in_tree() and not dialog.choice_button(2, 0).is_visible_in_tree())
+	dialog.choice_button(0, 0).button_pressed = true
+	_expect("ダイアログ: 「AIと対局」を押すと先後と強さの段を再び表示する", dialog.choice_button(1, 0).is_visible_in_tree() and dialog.choice_button(2, 0).is_visible_in_tree())
+	dialog.choice_button(1, 1).button_pressed = true
+	dialog.choice_button(2, 2).button_pressed = true
+	_expect("ダイアログ: 選択肢のボタンは段ごとに 1 つだけ押せる", not dialog.choice_button(1, 0).button_pressed and not dialog.choice_button(2, 1).button_pressed and dialog.choice_button(0, 0).button_pressed)
 	dialog._on_yes_pressed()
 	await process_frame
-	_expect("ダイアログ: 「はじめる」を押すと選んだ強さを返す", chosen[0] == AiLevel.Level.WEAK)
+	_expect("ダイアログ: 「はじめる」を押すと選んだ対局の形・先後・強さを返す", chosen[0].opponent == MatchSettings.Opponent.AI and chosen[0].player_is_gote and chosen[0].ai_level == AiLevel.Level.WEAK)
+	_expect("ダイアログ: 「はじめる」を押しても引数の設定を書き換えない", not current.player_is_gote and current.ai_level == AiLevel.Level.NORMAL)
 
 	ask_new_game.call()
-	dialog.choice_buttons[0].button_pressed = true
+	dialog.choice_button(1, 1).button_pressed = true
+	dialog.choice_button(0, 1).button_pressed = true
+	dialog._on_yes_pressed()
+	await process_frame
+	_expect("ダイアログ: 「ふたりで対局」で「はじめる」を押すと先後と強さは隠した段の選択でなく引数の値を返す", chosen[0].opponent == MatchSettings.Opponent.HUMAN and not chosen[0].player_is_gote and chosen[0].ai_level == AiLevel.Level.NORMAL)
+
+	current.opponent = MatchSettings.Opponent.HUMAN
+	ask_new_game.call()
+	_expect("ダイアログ: 引数の対局の形が「ふたりで対局」なら「ふたりで対局」を押した状態にする", dialog.choice_button(0, 1).button_pressed)
+	_expect("ダイアログ: 引数の対局の形が「ふたりで対局」なら先後と強さの段を隠す", not dialog.choice_button(1, 0).is_visible_in_tree() and not dialog.choice_button(2, 0).is_visible_in_tree())
 	dialog._on_no_pressed()
 	await process_frame
-	_expect("ダイアログ: 「はじめない」を押すと -1 を返す", chosen[0] == -1)
+	_expect("ダイアログ: 「はじめない」を押すと null を返す", chosen[0] == null)
 
+	current.opponent = MatchSettings.Opponent.AI
+	ask_new_game.call()
+	dialog._on_no_pressed()
+	await process_frame
 	dialogs.request_resign()
-	_expect("ダイアログ: ほかのことを聞くときは強さのボタンを隠す", not dialog.choice_buttons[0].is_visible_in_tree())
+	_expect("ダイアログ: ほかのことを聞くときは選択肢のボタンを隠す", choice_buttons.all(func(b: Button) -> bool: return not b.is_visible_in_tree()))
 	dialog._on_no_pressed()
 
 	dialog.queue_free()

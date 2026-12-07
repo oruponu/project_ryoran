@@ -35,6 +35,9 @@ func _initialize() -> void:
 	await _check_resign_winners()
 	await _check_sennichite_each_mode()
 	await _check_restore_unflips()
+	await _check_new_game_unflips()
+	await _check_new_game_ai_second()
+	await _check_cancel_new_game_keeps_settings()
 
 	DirAccess.remove_absolute(SAVE_PATH)
 	print("== save_selftest: %s ==" % ("FAIL (%d)" % _failures if _failures > 0 else "ALL PASS"))
@@ -362,7 +365,7 @@ func _check_new_game_saves_level() -> void:
 	_write_save({"version": 1, "moves": [_move(2, 6, 2, 5, PieceState.Type.PAWN)], "ending": {}, "level": 0})
 	var main := await _start_main()
 	main._on_new_game_button_pressed()
-	main.common_dialog.choice_buttons[2].button_pressed = true
+	main.common_dialog.choice_button(2, 2).button_pressed = true
 	main.common_dialog._on_yes_pressed()
 	await process_frame
 	_expect("保存: 新規対局で選んだ強さを保存する", _read_save().get("level") == 2 and _read_save().get("moves", [1]).is_empty())
@@ -374,8 +377,8 @@ func _check_cancel_new_game_keeps_level() -> void:
 	_write_save({"version": 1, "moves": [_move(2, 6, 2, 5, PieceState.Type.PAWN)], "ending": {}, "level": 1})
 	var main := await _start_main()
 	main._on_new_game_button_pressed()
-	_expect("新規対局: 今の対局の強さのボタンを押した状態でダイアログを出す", main.common_dialog.choice_buttons[1].button_pressed)
-	main.common_dialog.choice_buttons[2].button_pressed = true
+	_expect("新規対局: 今の対局の強さのボタンを押した状態でダイアログを出す", main.common_dialog.choice_button(2, 1).button_pressed)
+	main.common_dialog.choice_button(2, 2).button_pressed = true
 	main.common_dialog._on_no_pressed()
 	await process_frame
 	_expect("新規対局: 「はじめない」を選ぶと強さを変えない", main.settings.ai_level == AiLevel.Level.NORMAL and _read_save().get("level") == 1)
@@ -522,4 +525,56 @@ func _check_restore_unflips() -> void:
 	_expect("新規対局: 盤を反転した対局のあとに「ふたりで対局」を始めると先手の駒の回転を 0° に戻す", main.board_view._node_for(sente_pawn).rotation_degrees == 0.0)
 	_expect("新規対局: 盤を反転した対局のあとに「ふたりで対局」を始めると先手の駒台を手前側に戻す", not main.sente_piece_stand.is_far_side())
 	_expect("新規対局: 盤を反転した対局のあとに「ふたりで対局」を始めると両方の札の名前を「先手」「後手」にする", main.sente_turn_card.name_label.text == "先手" and main.gote_turn_card.name_label.text == "後手")
+	await _finish_main(main)
+
+
+func _check_new_game_unflips() -> void:
+	_write_game([], {"opponent": 0, "player_is_gote": true})
+	var main := await _start_main()
+	main.layout.apply(false, Vector2(1600, 900))
+	main._on_new_game_button_pressed()
+	main.common_dialog.choice_button(0, 1).button_pressed = true
+	main.common_dialog._on_yes_pressed()
+	await process_frame
+	_expect("新規対局: 盤を反転した対局のあとにダイアログで「ふたりで対局」を選んで始めると盤の反転を解除する", not main.board.is_flipped)
+	_expect("新規対局: 盤を反転した対局のあとにダイアログで「ふたりで対局」を選んで始めると両方の札の名前を「先手」「後手」にする", main.sente_turn_card.name_label.text == "先手" and main.gote_turn_card.name_label.text == "後手")
+	_expect("新規対局: 盤を反転した対局のあとにダイアログで「ふたりで対局」を選んで始めると両方の駒台を元の位置に戻す", main.sente_piece_stand.position == Vector2(1162.5, 297.5) and main.gote_piece_stand.position == Vector2(347.5, 112.5))
+	_expect("新規対局: 盤を反転した対局のあとにダイアログで「ふたりで対局」を選んで始めると両方の札を元の位置に戻す", main.sente_turn_card.position == Vector2(75, 707.5) and main.gote_turn_card.position == Vector2(75, 112.5))
+	_expect("保存: 新規対局で「ふたりで対局」を選ぶと対局の形を「ふたりで対局」として保存する", _read_save().get("opponent") == 1)
+	_expect("保存: 新規対局で「ふたりで対局」を選ぶと先後は前の対局の値のまま保存する", _read_save().get("player_is_gote") == true)
+	await _finish_main(main)
+
+
+func _check_new_game_ai_second() -> void:
+	_write_game([], {"opponent": 1})
+	var main := await _start_main()
+	main._on_new_game_button_pressed()
+	main.common_dialog.choice_button(0, 0).button_pressed = true
+	main.common_dialog.choice_button(1, 1).button_pressed = true
+	main.common_dialog.choice_button(2, 2).button_pressed = true
+	main.common_dialog._on_yes_pressed()
+	await process_frame
+	_expect("新規対局: ダイアログで「AIと対局」「後手」を選んで始めると盤を反転する", main.board.is_flipped)
+	var deadline := Time.get_ticks_msec() + 10000
+	while (main.game_state.move_history.size() < 1 or main.is_ai_thinking) and Time.get_ticks_msec() < deadline:
+		await process_frame
+	_expect("新規対局: ダイアログで「AIと対局」「後手」を選んで始めると AI が先手の初手を指す", main.game_state.move_history.size() == 1)
+	_expect("新規対局: ダイアログで選んだ強さの「よわい」で AI が探索する", main.engine_worker.ai_level == AiLevel.Level.WEAK)
+	var data := _read_save()
+	_expect("保存: 新規対局で選んだ対局の形・先後・強さを保存する", data.get("opponent") == 0 and data.get("player_is_gote") == true and data.get("level") == 2)
+	await _finish_main(main)
+
+
+func _check_cancel_new_game_keeps_settings() -> void:
+	_write_game([_sente_pawn()], {"opponent": 0, "player_is_gote": true})
+	var main := await _start_main()
+	main._on_new_game_button_pressed()
+	main.common_dialog.choice_button(0, 1).button_pressed = true
+	main._on_new_game_button_pressed()
+	_expect("新規対局: ダイアログを出しているあいだは新規対局のボタンをもう一度押しても選んだボタンを戻さない", main.common_dialog.choice_button(0, 1).button_pressed)
+	main.common_dialog._on_no_pressed()
+	await process_frame
+	_expect("新規対局: 盤を反転した対局で「はじめない」を選ぶと対局の形を変えない", main.settings.opponent == MatchSettings.Opponent.AI)
+	_expect("新規対局: 盤を反転した対局で「はじめない」を選ぶと盤の反転を保つ", main.board.is_flipped)
+	_expect("新規対局: 盤を反転した対局で「はじめない」を選ぶと指した手を残す", main.game_state.move_history.size() == 1)
 	await _finish_main(main)

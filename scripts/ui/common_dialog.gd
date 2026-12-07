@@ -4,6 +4,7 @@ extends CanvasLayer
 
 
 signal decided(result: bool)
+signal choice_selected(row: int, index: int)
 
 
 const CHOICE_BUTTON_WIDTH = 150
@@ -16,10 +17,11 @@ const BUTTON_FONT_SIZE = 32
 @onready var yes_button: Button = $Overlay/PanelContainer/VBoxContainer/HBoxContainer/YesButton
 @onready var no_button: Button = $Overlay/PanelContainer/VBoxContainer/HBoxContainer/NoButton
 
-var choice_buttons: Array[Button] = []
-
-var _choice_row: HBoxContainer
-var _choice_group := ButtonGroup.new()
+var _choice_box: VBoxContainer
+var _choice_rows: Array[HBoxContainer] = []
+var _choice_buttons: Array[Array] = []
+var _choice_groups: Array[ButtonGroup] = []
+var _is_setting_choices: bool = false
 var _min_button_height: float = 0.0
 
 
@@ -27,37 +29,48 @@ func _ready() -> void:
 	yes_button.pressed.connect(_on_yes_pressed)
 	no_button.pressed.connect(_on_no_pressed)
 
-	_choice_row = HBoxContainer.new()
-	_choice_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	_choice_row.add_theme_constant_override("separation", CHOICE_SEPARATION)
-	_choice_row.hide()
+	_choice_box = VBoxContainer.new()
+	_choice_box.add_theme_constant_override("separation", CHOICE_SEPARATION)
+	_choice_box.hide()
 	var box := message_label.get_parent()
-	box.add_child(_choice_row)
-	box.move_child(_choice_row, message_label.get_index() + 1)
+	box.add_child(_choice_box)
+	box.move_child(_choice_box, message_label.get_index() + 1)
 	hide()
 
 
 func ask_user(message: String, yes_text: String = "はい", no_text: String = "いいえ", is_destructive: bool = false) -> bool:
-	_choice_row.hide()
+	_choice_box.hide()
 	return await _ask(message, yes_text, no_text, is_destructive)
 
 
-func ask_user_with_choices(message: String, choices: Array[String], selected: int, yes_text: String, no_text: String, is_destructive: bool = false) -> int:
-	_set_choices(choices, selected)
-	_choice_row.show()
+func ask_user_with_choices(message: String, rows: Array, selected: Array[int], yes_text: String, no_text: String, is_destructive: bool = false) -> Array[int]:
+	_choice_box.show()
+	_set_choices(rows, selected)
 	var result: bool = await _ask(message, yes_text, no_text, is_destructive)
-	_choice_row.hide()
+	_choice_box.hide()
+	var chosen: Array[int] = []
 	if not result:
-		return -1
-	return choice_buttons.find(_choice_group.get_pressed_button())
+		return chosen
+	for row in rows.size():
+		chosen.append(_choice_buttons[row].find(_choice_groups[row].get_pressed_button()))
+	return chosen
+
+
+func choice_button(row: int, index: int) -> Button:
+	return _choice_buttons[row][index]
+
+
+func set_choice_row_visible(row: int, visible: bool) -> void:
+	_choice_rows[row].visible = visible
 
 
 func set_min_button_height(height: float) -> void:
 	_min_button_height = height
 	yes_button.custom_minimum_size.y = height
 	no_button.custom_minimum_size.y = height
-	for button in choice_buttons:
-		button.custom_minimum_size.y = height
+	for buttons in _choice_buttons:
+		for button: Button in buttons:
+			button.custom_minimum_size.y = height
 
 
 func _ask(message: String, yes_text: String, no_text: String, is_destructive: bool) -> bool:
@@ -77,19 +90,50 @@ func _ask(message: String, yes_text: String, no_text: String, is_destructive: bo
 	return result
 
 
-func _set_choices(choices: Array[String], selected: int) -> void:
-	while choice_buttons.size() < choices.size():
+func _set_choices(rows: Array, selected: Array[int]) -> void:
+	_is_setting_choices = true
+	for row in rows.size():
+		var choices: Array = rows[row]
+		_ensure_choice_row(row, choices.size())
+		_choice_rows[row].show()
+		var buttons: Array = _choice_buttons[row]
+		for i in buttons.size():
+			buttons[i].visible = i < choices.size()
+			if i < choices.size():
+				buttons[i].text = choices[i]
+		buttons[clampi(selected[row], 0, choices.size() - 1)].button_pressed = true
+	for row in range(rows.size(), _choice_rows.size()):
+		_choice_rows[row].hide()
+	_is_setting_choices = false
+	for row in rows.size():
+		choice_selected.emit(row, _choice_buttons[row].find(_choice_groups[row].get_pressed_button()))
+
+
+func _ensure_choice_row(row: int, count: int) -> void:
+	while _choice_rows.size() <= row:
+		var row_box := HBoxContainer.new()
+		row_box.alignment = BoxContainer.ALIGNMENT_CENTER
+		row_box.add_theme_constant_override("separation", CHOICE_SEPARATION)
+		_choice_box.add_child(row_box)
+		_choice_rows.append(row_box)
+		_choice_buttons.append([])
+		_choice_groups.append(ButtonGroup.new())
+	var buttons: Array = _choice_buttons[row]
+	while buttons.size() < count:
 		var button := Button.new()
 		button.toggle_mode = true
-		button.button_group = _choice_group
+		button.button_group = _choice_groups[row]
 		button.theme_type_variation = &"DialogButton"
 		button.add_theme_font_size_override("font_size", BUTTON_FONT_SIZE)
 		button.custom_minimum_size = Vector2(CHOICE_BUTTON_WIDTH, _min_button_height)
-		_choice_row.add_child(button)
-		choice_buttons.append(button)
-	for i in choices.size():
-		choice_buttons[i].text = choices[i]
-	choice_buttons[clampi(selected, 0, choices.size() - 1)].button_pressed = true
+		button.toggled.connect(_on_choice_toggled.bind(row, buttons.size()))
+		_choice_rows[row].add_child(button)
+		buttons.append(button)
+
+
+func _on_choice_toggled(pressed: bool, row: int, index: int) -> void:
+	if pressed and not _is_setting_choices:
+		choice_selected.emit(row, index)
 
 
 func _on_yes_pressed() -> void:

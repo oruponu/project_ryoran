@@ -3,6 +3,10 @@ class_name GameDialogs
 extends RefCounted
 
 
+const OPPONENT_NAMES: Array[String] = ["AIと対局", "ふたりで対局"]
+const SIDE_NAMES: Array[String] = ["先手", "後手"]
+
+
 var _common_dialog: CommonDialog
 
 
@@ -10,8 +14,32 @@ func _init(common_dialog: CommonDialog) -> void:
 	_common_dialog = common_dialog
 
 
-func request_new_game(selected_level: int) -> int:
-	return await _common_dialog.ask_user_with_choices("対局をはじめますか？", GameConfig.AI_LEVEL_NAMES, selected_level, "はじめる", "はじめない", true)
+func request_new_game(current: MatchSettings) -> MatchSettings:
+	var rows := [OPPONENT_NAMES, SIDE_NAMES, GameConfig.AI_LEVEL_NAMES]
+	var selected: Array[int] = [current.opponent, 1 if current.player_is_gote else 0, current.ai_level]
+	_common_dialog.choice_selected.connect(_on_new_game_choice_selected)
+	var chosen: Array[int] = await _common_dialog.ask_user_with_choices("対局をはじめますか？", rows, selected, "はじめる", "はじめない", true)
+	_common_dialog.choice_selected.disconnect(_on_new_game_choice_selected)
+	if chosen.is_empty():
+		return null
+
+	var settings := MatchSettings.new()
+	settings.opponent = chosen[0] as MatchSettings.Opponent
+	if settings.opponent == MatchSettings.Opponent.HUMAN:
+		settings.player_is_gote = current.player_is_gote
+		settings.ai_level = current.ai_level
+	else:
+		settings.player_is_gote = chosen[1] == 1
+		settings.ai_level = chosen[2] as AiLevel.Level
+	return settings
+
+
+func _on_new_game_choice_selected(row: int, index: int) -> void:
+	if row != 0:
+		return
+	var is_ai := index == MatchSettings.Opponent.AI
+	_common_dialog.set_choice_row_visible(1, is_ai)
+	_common_dialog.set_choice_row_visible(2, is_ai)
 
 
 func request_resign() -> bool:

@@ -114,14 +114,14 @@ func _on_history_entries_changed() -> void:
 
 
 func _on_new_game_button_pressed() -> void:
+	if common_dialog.visible:
+		return
 	input_controller.cancel_holding()
 
-	var level: int = await game_dialogs.request_new_game(settings.ai_level)
-	if level < 0:
+	var chosen: MatchSettings = await game_dialogs.request_new_game(settings)
+	if chosen == null:
 		return
 
-	var chosen := MatchSettings.from_saved(settings.to_saved())
-	chosen.ai_level = level as AiLevel.Level
 	_reset_game(chosen)
 
 
