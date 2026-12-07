@@ -22,6 +22,7 @@ private:
 
 	BoardState current_state_;
 	AIPlayer ai_player_;
+	bool use_book_ = true;
 
 	static void load_book_from_file(const godot::String &path);
 
@@ -50,6 +51,7 @@ public:
 	[[nodiscard]] godot::Dictionary search_best_move();
 	[[nodiscard]] godot::Array search_top_moves(int count);
 	void set_time_limit_msec(int msec);
+	void set_use_book(bool use_book);
 	void stop();
 	void clear_stop();
 };

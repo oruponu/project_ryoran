@@ -121,6 +121,7 @@ void ShogiEngine::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("search_best_move"), &ShogiEngine::search_best_move);
 	ClassDB::bind_method(D_METHOD("search_top_moves", "count"), &ShogiEngine::search_top_moves);
 	ClassDB::bind_method(D_METHOD("set_time_limit_msec", "msec"), &ShogiEngine::set_time_limit_msec);
+	ClassDB::bind_method(D_METHOD("set_use_book", "use_book"), &ShogiEngine::set_use_book);
 	ClassDB::bind_method(D_METHOD("stop"), &ShogiEngine::stop);
 	ClassDB::bind_method(D_METHOD("clear_stop"), &ShogiEngine::clear_stop);
 
@@ -229,7 +230,7 @@ Array ShogiEngine::search_top_moves(int count) {
 	// 定跡を参照
 	uint64_t hash = current_state_.get_zobrist_hash();
 	auto it = book_.find(hash);
-	if (it != book_.end() && !it->second.empty()) {
+	if (use_book_ && it != book_.end() && !it->second.empty()) {
 		const std::vector<Move> &book_moves = it->second;
 
 		UtilityFunctions::print("Using Book Move. Hash: ", String::num_uint64(hash));
@@ -249,6 +250,10 @@ void ShogiEngine::set_time_limit_msec(int msec) {
 		return;
 	}
 	ai_player_.set_time_limit_usec(static_cast<uint64_t>(msec) * 1000);
+}
+
+void ShogiEngine::set_use_book(bool use_book) {
+	use_book_ = use_book;
 }
 
 void ShogiEngine::stop() {

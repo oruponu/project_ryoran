@@ -36,6 +36,7 @@ var _failures := 0
 func _initialize() -> void:
 	await _check_engine_depth_signal()
 	await _check_engine_stop()
+	await _check_engine_use_book()
 	await _check_progress()
 	await _check_book_final()
 	await _check_switch()
@@ -104,6 +105,23 @@ func _check_engine_stop() -> void:
 	result = engine.search_top_moves(3)
 	await _wait_frames(2)
 	_expect("clear_stop: 深さ2以降も読む", depths.size() >= 2)
+
+
+func _check_engine_use_book() -> void:
+	var engine := ShogiEngine.new()
+	var depths := []
+	engine.depth_completed.connect(func(_moves: Array, depth: int) -> void: depths.append(depth))
+	engine.update_state_from_sfen(START_SFEN)
+	engine.set_time_limit_msec(300)
+
+	var result: Array = engine.search_top_moves(1)
+	await _wait_frames(2)
+	_expect("set_use_book: 既定では開始局面で定跡を使う", depths.is_empty() and result.size() == 1)
+
+	engine.set_use_book(false)
+	result = engine.search_top_moves(1)
+	await _wait_frames(2)
+	_expect("set_use_book: falseなら開始局面でも探索する", not depths.is_empty() and result.size() == 1)
 
 
 func _wait_until(condition: Callable, timeout_msec: int) -> bool:
