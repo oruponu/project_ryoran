@@ -33,9 +33,6 @@ const LAST_MOVE_FADE_SEC = 0.2
 const SELECTION_WIDTH = 4.0
 const SELECTION_RIM_WIDTH = 2.0
 const CHECK_FILL_COLOR = Color("b8322a40")
-const CHECK_LINE_LENGTH = 44.0
-const CHECK_LINE_WIDTH = 4.0
-const CHECK_LINE_INSET = 8.0
 const MARGIN = 22.5
 
 
@@ -47,7 +44,6 @@ var _last_move_tween: Tween = null
 var _hint_arrows: Array[HintArrow] = []
 var _selection_rect: Node2D = null
 var _check_fill: ColorRect = null
-var _check_lines: Node2D = null
 var _check_seal: CheckSeal = null
 
 
@@ -243,37 +239,13 @@ func show_check_highlight(col: int, row: int) -> void:
 		if _last_move_rect != null:
 			move_child(_last_move_rect, 0)
 
-		_check_lines = Node2D.new()
-		_check_lines.z_index = 11
-		_check_lines.draw.connect(_draw_check_lines.bind(_check_lines))
-		add_child(_check_lines)
-
-	var cell_position := Vector2(col * GameConfig.GRID_SIZE, row * GameConfig.GRID_SIZE)
-	_check_fill.position = cell_position
-	_check_lines.position = cell_position
-
-
-func _draw_check_lines(layer: Node2D) -> void:
-	for rect in check_line_rects(Rect2(0, 0, GameConfig.GRID_SIZE, GameConfig.GRID_SIZE)):
-		layer.draw_rect(rect, WaTheme.SHU)
-
-
-static func check_line_rects(cell: Rect2) -> Array[Rect2]:
-	var left := cell.position.x + (cell.size.x - CHECK_LINE_LENGTH) / 2.0
-	var rects: Array[Rect2] = [
-		Rect2(left, cell.position.y + CHECK_LINE_INSET, CHECK_LINE_LENGTH, CHECK_LINE_WIDTH),
-		Rect2(left, cell.end.y - CHECK_LINE_INSET - CHECK_LINE_WIDTH, CHECK_LINE_LENGTH, CHECK_LINE_WIDTH),
-	]
-	return rects
+	_check_fill.position = Vector2(col * GameConfig.GRID_SIZE, row * GameConfig.GRID_SIZE)
 
 
 func clear_check_highlight() -> void:
 	if _check_fill != null:
 		_check_fill.queue_free()
 		_check_fill = null
-	if _check_lines != null:
-		_check_lines.queue_free()
-		_check_lines = null
 
 
 func play_check_seal() -> void:
