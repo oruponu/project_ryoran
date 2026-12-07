@@ -27,6 +27,7 @@ const SHADOW_OFFSET = Vector2(0, 9)
 
 
 var is_horizontal: bool = false
+var is_board_flipped: bool = false
 var _labels: Dictionary[PieceState.Type, Label] = {}
 var _layout_tweens: Array[Tween] = []
 
@@ -46,6 +47,10 @@ func _draw() -> void:
 
 func surface_texture() -> Texture2D:
 	return WIDE_SURFACE_TEXTURE if is_horizontal else SURFACE_TEXTURE
+
+
+func is_far_side() -> bool:
+	return is_gote != is_board_flipped
 
 
 func get_stand_size() -> Vector2:
@@ -143,7 +148,7 @@ func update_layout(immediate: bool = false) -> void:
 			label.text = str(pieces.size())
 			label.visible = true
 
-			if is_gote:
+			if is_far_side():
 				label.position = target_pos - COUNT_LABEL_OFFSET
 				label.rotation_degrees = 180
 			else:
@@ -155,13 +160,13 @@ func update_layout(immediate: bool = false) -> void:
 
 func _slot_center(stack_index: int) -> Vector2:
 	var half := GameConfig.GRID_SIZE / 2.0
-	var offset_x: float = half + COUNT_LABEL_SPACE if is_gote else half
+	var offset_x: float = half + COUNT_LABEL_SPACE if is_far_side() else half
 	if is_horizontal:
 		var slot_width: float = GameConfig.GRID_SIZE + COUNT_LABEL_SPACE
-		var slot_left: float = stack_index * slot_width if is_gote else get_stand_size().x - (stack_index + 1) * slot_width
+		var slot_left: float = stack_index * slot_width if is_far_side() else get_stand_size().x - (stack_index + 1) * slot_width
 		return Vector2(slot_left + offset_x, half)
 
-	var center_y: float = stack_index * GameConfig.GRID_SIZE + half if is_gote else get_stand_size().y - stack_index * GameConfig.GRID_SIZE - half
+	var center_y: float = stack_index * GameConfig.GRID_SIZE + half if is_far_side() else get_stand_size().y - stack_index * GameConfig.GRID_SIZE - half
 	return Vector2(offset_x, center_y)
 
 

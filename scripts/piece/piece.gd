@@ -54,6 +54,7 @@ const PIECE_DATA = {
 var state: PieceState = null
 var is_held: bool = false
 var follows_mouse: bool = false
+var is_board_flipped: bool = false
 var _base_scale := Vector2.ONE
 var _shadow: Sprite2D = null
 
@@ -114,7 +115,7 @@ func refresh_display() -> void:
 	else:
 		label.modulate = Color.BLACK
 
-	rotation_degrees = 180 if state.is_gote else 0
+	rotation_degrees = 180 if state.is_gote != is_board_flipped else 0
 	_update_shadow()
 
 
