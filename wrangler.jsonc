@@ -3,6 +3,7 @@
   "main": "worker/index.js",
   "compatibility_date": "2026-11-01",
   "workers_dev": true,
+  "routes": [{"pattern": "ryoran.oruponu.net", "custom_domain": true}],
   "assets": {
     "directory": "dist/web",
     "binding": "ASSETS",
