@@ -1,5 +1,6 @@
 #include "attack_table.hpp"
 #include "board_state.hpp"
+#include "nnue.hpp"
 #include <algorithm>
 #include <array>
 #include <cctype>
@@ -457,6 +458,11 @@ void BoardState::clear_cell(Coord coord) {
 	}
 
 	board_[index] = Cell();
+}
+
+int BoardState::get_score() const {
+	const int score = Nnue::evaluate(*this);
+	return turn_to_move_ == Turn::SENTE ? score : -score;
 }
 
 int BoardState::get_hand_count(Turn turn, PieceType piece_type) const {

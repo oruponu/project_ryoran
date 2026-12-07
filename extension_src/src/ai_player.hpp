@@ -2,6 +2,7 @@
 
 #include "board_state.hpp"
 #include "eval_cache.hpp"
+#include "nnue.hpp"
 #include "transposition_table.hpp"
 #include <atomic>
 #include <functional>
@@ -63,10 +64,8 @@ private:
 
 	struct EvalFrame {
 		uint64_t hash = 0;
-		Evaluator::SpatialState state;
-		Shogi::UndoInfo incoming;
-		uint64_t incoming_hash = 0;
-		bool incoming_is_null = false;
+		Nnue::Accumulator accumulator;
+		bool accumulator_valid = false;
 	};
 
 	std::function<void(const std::string &)> logger_;
@@ -91,6 +90,7 @@ private:
 	std::unordered_set<uint64_t> game_history_hash_set_;
 	int game_history_length_ = 0;
 	EvalFrame eval_frames_[MAX_PLY];
+	bool force_refresh_ = false;
 
 	[[nodiscard]] int get_move_ordering_score(const BoardState &board, const Shogi::Move &move, int ply);
 	void sort_moves(const BoardState &board, Shogi::Move *first, Shogi::Move *last, int ply);
@@ -101,7 +101,8 @@ private:
 	[[nodiscard]] bool in_check_at(int v) const {
 		return v >= game_history_length_ ? path_in_check_[v - game_history_length_] : game_history_in_check_[v];
 	}
-	void record_move(int ply, const Shogi::UndoInfo &undo, uint64_t child_hash);
+	void refresh_frame(int ply, const BoardState &board, uint64_t hash);
+	void record_move(int ply, const BoardState &board, const Shogi::UndoInfo &undo, uint64_t child_hash);
 	void record_null_move(int ply, uint64_t parent_hash, uint64_t child_hash);
 	[[nodiscard]] int side_to_move_score(const BoardState &board, uint64_t hash, int ply);
 	void update_killer(int ply, const Shogi::Move &move);

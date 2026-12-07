@@ -98,6 +98,17 @@ struct AIPlayerTestAccess {
 		ai.dfpn_search(board, turn, threshold_pn, threshold_dn, pn, dn, depth, node_count, max_nodes);
 	}
 	double calculate_win_probability(int score) { return ai.calculate_win_probability(score); }
+	void set_force_refresh(bool value) { ai.force_refresh_ = value; }
+	void record_move(int ply, const BoardState &board, const Shogi::UndoInfo &undo, uint64_t child_hash) {
+		ai.record_move(ply, board, undo, child_hash);
+	}
+	void record_null_move(int ply, uint64_t parent_hash, uint64_t child_hash) {
+		ai.record_null_move(ply, parent_hash, child_hash);
+	}
+	int side_to_move_score(const BoardState &board, uint64_t hash, int ply) {
+		return ai.side_to_move_score(board, hash, ply);
+	}
+	const auto &eval_frame(int ply) const { return ai.eval_frames_[ply]; }
 	auto &path_hashes() { return ai.path_hashes_; }
 	auto &path_in_check() { return ai.path_in_check_; }
 	void set_time_check_countdown(int countdown) { ai.time_check_countdown_ = countdown; }

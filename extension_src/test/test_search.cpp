@@ -1,10 +1,14 @@
 #include "move_generator.hpp"
+#include "nnue.hpp"
 #include "test_support.hpp"
 #include "usi_protocol.hpp"
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
+#include <cstring>
 #include <regex>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace {
@@ -240,9 +244,13 @@ void run_win_probability_tests() {
 	check(ai_t.calculate_win_probability(AIPlayer::MATE_BOUND) == 1.0, "calculate_win_probability: mating is exactly 1");
 	check(ai_t.calculate_win_probability(AIPlayer::MATE_SCORE - 1) == 1.0,
 			"calculate_win_probability: mate in 1 is exactly 1");
-	check(ai_t.calculate_win_probability(-(AIPlayer::MATE_BOUND - 1)) > 0.0,
+	check(ai_t.calculate_win_probability(-2 * Nnue::MAX_EVAL) > 0.0,
 			"calculate_win_probability: losing without mate stays above 0");
 	check(ai_t.calculate_win_probability(0) == 0.5, "calculate_win_probability: even score is 0.5");
+	check(std::abs(ai_t.calculate_win_probability(600) - 0.7311) < 1e-4,
+			"calculate_win_probability: 600 is about 0.7311");
+	check(std::abs(ai_t.calculate_win_probability(-600) - 0.2689) < 1e-4,
+			"calculate_win_probability: -600 is about 0.2689");
 }
 
 void run_move_ordering_tests() {
@@ -607,19 +615,37 @@ void run_quiescence_tt_tests() {
 	}
 }
 
+int full_window_child_score(BoardState &board, const Move &move) {
+	const Shogi::UndoInfo undo = board.apply_move(move);
+	AIPlayer ai;
+	AIPlayerTestAccess ai_t{ ai };
+	uint64_t nodes = 0;
+	const int score = -ai_t.quiescence_search(board, -AIPlayer::INFINITE_SCORE, AIPlayer::INFINITE_SCORE, 1, nodes);
+	board.undo_move(undo);
+	return score;
+}
+
 void run_pvs_tests() {
-	// 期待値はPVS導入前の実装で求めた値
 	BoardState board(Turn::SENTE);
 	setup_capture_choice_position(board);
+	Shogi::MoveList move_list;
+	MoveGenerator::get_legal_moves(board, move_list);
+	int expected = -AIPlayer::INFINITE_SCORE;
+	for (const Move &move : move_list) {
+		expected = std::max(expected, full_window_child_score(board, move));
+	}
 	AIPlayer ai;
 	AIPlayerTestAccess ai_t{ ai };
 	bool timeout = false;
 	uint64_t nodes = 0;
-	int score = ai_t.alpha_beta(board, 2, 0, -AIPlayer::INFINITE_SCORE, AIPlayer::INFINITE_SCORE, UINT64_MAX, timeout, nodes);
-	check(score == 1411, "pvs: depth-2 score matches full-window search (1411)");
+	int score = ai_t.alpha_beta(board, 1, 0, -AIPlayer::INFINITE_SCORE, AIPlayer::INFINITE_SCORE, UINT64_MAX,
+			timeout, nodes);
+	check(score == expected, "pvs: depth-1 score matches full-window search");
 	std::optional<TTData> entry = ai_t.tt().probe(board.get_zobrist_hash());
-	check(entry.has_value() && entry->move == pack_move(Move(6, 7, 6, 4, R, false, false, true)),
-			"pvs: depth-2 best move is rook takes gold");
+	auto best = std::ranges::find_if(move_list,
+			[&entry](const Move &move) { return entry.has_value() && pack_move(move) == entry->move; });
+	check(best != move_list.end() && full_window_child_score(board, *best) == expected,
+			"pvs: depth-1 best move has the full-window score");
 }
 
 void run_fail_low_tt_move_tests() {
@@ -662,7 +688,7 @@ bool is_board_move(const ScoredMove &scored, int from_col, int from_row, int to_
 }
 
 void run_hint_score_tests() {
-	// Expected values come from the implementation after reverse futility pruning
+	// Expected values come from the fixture net nnue_random.bin
 	BoardState board(Turn::SENTE);
 	setup_capture_choice_position(board);
 	AIPlayer ai;
@@ -673,9 +699,9 @@ void run_hint_score_tests() {
 	if (moves.size() != 3) {
 		return;
 	}
-	check(is_board_move(moves[0], 6, 7, 6, 4) && moves[0].score == 1871, "hint: 1st is rook takes gold (1871)");
-	check(is_board_move(moves[1], 0, 5, 0, 4) && moves[1].score == 1320, "hint: 2nd is silver takes knight (1320)");
-	check(is_board_move(moves[2], 2, 7, 2, 4) && moves[2].score == 1306, "hint: 3rd is rook takes bishop (1306)");
+	check(is_board_move(moves[0], 6, 7, 6, 4) && moves[0].score == 192, "hint: 1st is rook takes gold (192)");
+	check(is_board_move(moves[1], 2, 7, 2, 4) && moves[1].score == 191, "hint: 2nd is rook takes bishop (191)");
+	check(is_board_move(moves[2], 4, 7, 4, 2) && moves[2].score == 181, "hint: 3rd is lance takes silver (181)");
 }
 
 const char *SENTE_AHEAD_SFEN = "4k4/9/9/9/9/9/9/9/4K4 b RBGSNLP 1";
@@ -716,22 +742,26 @@ void run_reverse_futility_tests() {
 	check(!T::reverse_futility_cuts(3, 99 + 3 * T::RFP_MARGIN, 100), "rfp: does not cut just below the margin");
 	check(!T::reverse_futility_cuts(T::RFP_MAX_DEPTH + 1, 100000, 0), "rfp: not above the max depth");
 
-	AlphaBetaResult cut = run_alpha_beta(SENTE_AHEAD_SFEN, 2, 99, 100);
-	check(cut.score == 100 && cut.nodes == 1, "rfp: returns beta without searching children");
+	int s = run_alpha_beta(SENTE_AHEAD_SFEN, 1, 0, 1).static_eval;
+	int cut_beta = s - 2 * T::RFP_MARGIN;
+	AlphaBetaResult cut = run_alpha_beta(SENTE_AHEAD_SFEN, 2, cut_beta - 1, cut_beta);
+	check(cut.score == cut_beta && cut.nodes == 1, "rfp: returns beta without searching children");
 
-	AlphaBetaResult gote = run_alpha_beta(GOTE_AHEAD_SFEN, 2, 99, 100);
-	check(gote.score == 100 && gote.nodes == 1, "rfp: works for gote to move");
+	int gote_beta = run_alpha_beta(GOTE_AHEAD_SFEN, 1, 0, 1).static_eval - 2 * T::RFP_MARGIN;
+	AlphaBetaResult gote = run_alpha_beta(GOTE_AHEAD_SFEN, 2, gote_beta - 1, gote_beta);
+	check(gote.score == gote_beta && gote.nodes == 1, "rfp: works for gote to move");
 
-	AlphaBetaResult pv = run_alpha_beta(SENTE_AHEAD_SFEN, 2, 99, 101);
+	AlphaBetaResult pv = run_alpha_beta(SENTE_AHEAD_SFEN, 2, cut_beta - 1, cut_beta + 1);
 	check(pv.nodes > 1, "rfp: does not cut PV nodes");
 
-	AlphaBetaResult in_check = run_alpha_beta(SENTE_AHEAD_IN_CHECK_SFEN, 2, 99, 100);
+	int in_check_beta = run_alpha_beta(SENTE_AHEAD_IN_CHECK_SFEN, 1, 0, 1).static_eval - 2 * T::RFP_MARGIN;
+	AlphaBetaResult in_check = run_alpha_beta(SENTE_AHEAD_IN_CHECK_SFEN, 2, in_check_beta - 1, in_check_beta);
 	check(in_check.nodes > 1, "rfp: does not cut when in check");
 
-	AlphaBetaResult deep = run_alpha_beta(SENTE_AHEAD_SFEN, T::RFP_MAX_DEPTH + 1, 99, 100);
+	int deep_beta = s - (T::RFP_MAX_DEPTH + 1) * T::RFP_MARGIN;
+	AlphaBetaResult deep = run_alpha_beta(SENTE_AHEAD_SFEN, T::RFP_MAX_DEPTH + 1, deep_beta - 1, deep_beta);
 	check(deep.nodes > 1, "rfp: does not cut above the max depth");
 
-	int s = cut.static_eval;
 	AlphaBetaResult boundary = run_alpha_beta(SENTE_AHEAD_SFEN, 2, s - 2 * T::RFP_MARGIN - 1, s - 2 * T::RFP_MARGIN);
 	check(boundary.nodes == 1, "rfp: cuts at the margin boundary in search");
 	AlphaBetaResult below = run_alpha_beta(SENTE_AHEAD_SFEN, 2, s - 2 * T::RFP_MARGIN, s - 2 * T::RFP_MARGIN + 1);
@@ -742,6 +772,7 @@ void run_reverse_futility_tests() {
 }
 
 const char *SENTE_BEHIND_SFEN = "4k4/9/9/9/9/9/PPPPPPPPP/9/4K4 b 2r2b4g4s 1";
+const char *FUTILITY_SFEN = "4k4/9/9/9/9/9/PPPPPPPPP/9/K8 b - 1";
 
 void run_quiet_move_prune_tests() {
 	using T = AIPlayerTestAccess;
@@ -762,11 +793,13 @@ void run_futility_tests() {
 	check(!T::futility_prunes(1, 1, T::FUTILITY_MARGIN_1), "futility: does not prune just below the margin");
 	check(!T::futility_prunes(T::FUTILITY_MAX_DEPTH + 1, -100000, 0), "futility: not above the max depth");
 
-	int s = run_alpha_beta(SENTE_BEHIND_SFEN, 1, 0, 1).static_eval;
+	int s = run_alpha_beta(FUTILITY_SFEN, 1, 0, 1).static_eval;
 	int alpha = s + T::FUTILITY_MARGIN_1;
-	AlphaBetaResult pruned = run_alpha_beta(SENTE_BEHIND_SFEN, 1, alpha, alpha + 1);
-	AlphaBetaResult pv = run_alpha_beta(SENTE_BEHIND_SFEN, 1, alpha, alpha + 2);
-	AlphaBetaResult below = run_alpha_beta(SENTE_BEHIND_SFEN, 1, alpha - 1, alpha);
+	AlphaBetaResult full = run_alpha_beta(FUTILITY_SFEN, 1, -AIPlayer::INFINITE_SCORE, AIPlayer::INFINITE_SCORE);
+	check(full.score < alpha - 1, "futility: every move fails low at the margin with the fixture net");
+	AlphaBetaResult pruned = run_alpha_beta(FUTILITY_SFEN, 1, alpha, alpha + 1);
+	AlphaBetaResult pv = run_alpha_beta(FUTILITY_SFEN, 1, alpha, alpha + 2);
+	AlphaBetaResult below = run_alpha_beta(FUTILITY_SFEN, 1, alpha - 1, alpha);
 	check(pruned.nodes < pv.nodes, "futility: zero window search skips quiet moves");
 	check(pruned.nodes < below.nodes, "futility: no pruning just below the margin");
 }
@@ -1067,7 +1100,8 @@ void run_gote_search_tests() {
 		AIPlayerTestAccess ai_t{ ai };
 		bool timeout = false;
 		uint64_t nodes = 0;
-		int score = ai_t.alpha_beta(board, 1, 0, -AIPlayer::INFINITE_SCORE, AIPlayer::INFINITE_SCORE, UINT64_MAX, timeout, nodes);
+		int score = ai_t.alpha_beta(board, 1, 0, -AIPlayer::INFINITE_SCORE, AIPlayer::INFINITE_SCORE, UINT64_MAX,
+				timeout, nodes);
 		check(score == -AIPlayer::MATE_SCORE, "GOTE mated: alpha_beta returns loss for side to move");
 	}
 
@@ -1177,9 +1211,113 @@ void run_mate_deadline_tests() {
 	check(ai_t.find_mate(*board, 3).has_value(), "dfpn: no deadline ignores a stop request");
 }
 
+int to_side_to_move(const BoardState &board, int sente_score) {
+	return board.get_turn_to_move() == Turn::SENTE ? sente_score : -sente_score;
+}
+
+bool same_accumulator(const Nnue::Accumulator &a, const Nnue::Accumulator &b) {
+	return std::memcmp(a.values, b.values, sizeof(a.values)) == 0;
+}
+
+void run_nnue_search_tests() {
+	const std::vector<BoardState> positions = collect_kifu2_positions();
+
+	{
+		bool all_match = true;
+		bool has_gote = false;
+		for (const BoardState &board : positions) {
+			has_gote = has_gote || board.get_turn_to_move() == Turn::GOTE;
+			all_match = all_match && to_side_to_move(board, board.get_score()) == Nnue::evaluate(board);
+		}
+		check(all_match && has_gote, "nnue search: get_score is the sente view of the network");
+	}
+
+	{
+		bool all_same = true;
+		bool any_nonzero = false;
+		for (size_t index : { 0, 10, 20, 30, 40, 50, 60, 65 }) {
+			auto search = [&](bool force_refresh) {
+				AIPlayer ai;
+				AIPlayerTestAccess ai_t{ ai };
+				ai_t.set_force_refresh(force_refresh);
+				ai.set_max_depth(5);
+				ai.set_time_limit_usec(600'000'000);
+				std::vector<std::string> lines;
+				ai.set_logger([&lines](const std::string &line) { lines.push_back(line); });
+				std::vector<ScoredMove> moves = ai.search_top_moves(positions[index], 1);
+				return std::pair{ moves, lines };
+			};
+			auto [incremental_moves, incremental_lines] = search(false);
+			auto [refresh_moves, refresh_lines] = search(true);
+			bool same = incremental_lines == refresh_lines && incremental_moves.size() == refresh_moves.size();
+			for (size_t i = 0; same && i < incremental_moves.size(); ++i) {
+				same = incremental_moves[i].move == refresh_moves[i].move &&
+						incremental_moves[i].score == refresh_moves[i].score;
+			}
+			any_nonzero = any_nonzero || (!incremental_moves.empty() && incremental_moves[0].score != 0);
+			all_same = all_same && same && !incremental_lines.empty();
+		}
+		check(all_same, "nnue search: incremental equals refresh (moves, scores and node counts)");
+		check(any_nonzero, "nnue search: the fixture net gives nonzero search scores");
+	}
+
+	{
+		BoardState board = positions[30];
+		AIPlayer ai;
+		AIPlayerTestAccess ai_t{ ai };
+		static_cast<void>(ai_t.side_to_move_score(board, board.get_zobrist_hash(), 0));
+		const uint64_t parent_hash = board.make_null_move();
+		const uint64_t child_hash = board.get_zobrist_hash();
+		ai_t.record_null_move(1, parent_hash, child_hash);
+		Nnue::Accumulator refreshed;
+		Nnue::refresh(board, refreshed);
+		const auto &frame = ai_t.eval_frame(1);
+		check(frame.accumulator_valid && frame.hash == child_hash && same_accumulator(frame.accumulator, refreshed),
+				"nnue search: null move copies the parent accumulator");
+		check(ai_t.side_to_move_score(board, child_hash, 1) == Nnue::evaluate(board),
+				"nnue search: null move score equals a full evaluation for the side to move");
+		board.undo_null_move(parent_hash);
+	}
+
+	{
+		BoardState board = positions[0];
+		Shogi::MoveList move_list;
+		MoveGenerator::get_legal_moves(board, move_list);
+		AIPlayer ai;
+		AIPlayerTestAccess ai_t{ ai };
+		static_cast<void>(ai_t.side_to_move_score(board, board.get_zobrist_hash(), 0));
+		bool all_match = true;
+		for (const Move &move : move_list) {
+			const Shogi::UndoInfo undo = board.apply_move(move);
+			ai_t.record_move(1, board, undo, board.get_zobrist_hash());
+			Nnue::Accumulator refreshed;
+			Nnue::refresh(board, refreshed);
+			const auto &frame = ai_t.eval_frame(1);
+			all_match = all_match && frame.accumulator_valid && frame.hash == board.get_zobrist_hash() &&
+					same_accumulator(frame.accumulator, refreshed);
+			board.undo_move(undo);
+		}
+		check(all_match, "nnue search: record_move builds the child accumulator");
+	}
+
+	{
+		bool all_match = true;
+		for (size_t index : { 0, 1 }) {
+			const BoardState &board = positions[index];
+			AIPlayer ai;
+			AIPlayerTestAccess ai_t{ ai };
+			all_match = all_match &&
+					ai_t.side_to_move_score(board, board.get_zobrist_hash(), AIPlayerTestAccess::MAX_PLY) ==
+							to_side_to_move(board, board.get_score());
+		}
+		check(all_match, "nnue search: beyond MAX_PLY falls back to full evaluation");
+	}
+}
+
 } // namespace
 
 void run_search_tests() {
+	run_nnue_search_tests();
 	run_format_percent_tests();
 	run_win_probability_tests();
 	run_logger_tests();

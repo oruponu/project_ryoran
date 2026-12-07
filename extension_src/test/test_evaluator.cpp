@@ -181,7 +181,8 @@ void run_evaluator_tests() {
 		}
 		check(Evaluator::calculate_spatial_score(*board) == score_case.spatial_score,
 				std::format("evaluator: {} spatial score is unchanged", score_case.name).c_str());
-		check(board->get_score() == score_case.score, std::format("evaluator: {} score is unchanged", score_case.name).c_str());
+		check(board->get_material_score() + Evaluator::calculate_spatial_score(*board) == score_case.score,
+				std::format("evaluator: {} score is unchanged", score_case.name).c_str());
 	}
 	run_incremental_tests();
 }

@@ -16,7 +16,7 @@ public:
 	static constexpr int MAX_EVAL = 50000;
 
 	struct Accumulator {
-		alignas(32) int16_t values[2][FT_SIZE];
+		alignas(16) int16_t values[2][FT_SIZE];
 	};
 
 	static constexpr int BOARD_FEATURE_COUNT = 2 * 14 * Shogi::BOARD_SIZE;
