@@ -115,8 +115,8 @@ func _on_history_entries_changed() -> void:
 func _on_new_game_button_pressed() -> void:
 	input_controller.cancel_holding()
 
-	var result: bool = await game_dialogs.request_new_game()
-	if not result:
+	var level: int = await game_dialogs.request_new_game(AiLevel.Level.STRONG)
+	if level < 0:
 		return
 
 	_reset_game()

@@ -87,9 +87,34 @@ func _check_dialog() -> void:
 	dialogs.request_checkmate(false)
 	_expect("ダイアログ: 詰まされたときは「投了する」を朱の木札にする", dialog.yes_button.theme_type_variation == &"DangerButton")
 	dialog._on_no_pressed()
-	dialogs.request_new_game()
+	dialog.overlay.theme = WaTheme.create()
+	dialog.set_min_button_height(96.0)
+	var chosen := [null]
+	var ask_new_game := func() -> void: chosen[0] = await dialogs.request_new_game(AiLevel.Level.NORMAL)
+	ask_new_game.call()
+	_expect("ダイアログ: 強さのボタンもほかのボタンと同じ最小の高さにする", dialog.choice_buttons.size() == 3 and dialog.choice_buttons.all(func(b: Button) -> bool: return b.custom_minimum_size.y == 96.0))
+	dialog.set_min_button_height(80.0)
+	_expect("ダイアログ: 最小の高さを変えると強さのボタンも変わる", dialog.choice_buttons.all(func(b: Button) -> bool: return b.custom_minimum_size.y == 80.0))
 	_expect("ダイアログ: 対局をはじめるかを聞くときは「はじめる」を朱の木札にする", dialog.yes_button.theme_type_variation == &"DangerButton")
 	_expect("ダイアログ: 対局をはじめるかを聞くときはボタンを「はじめる」と「はじめない」にする", dialog.message_label.text == "対局をはじめますか？" and dialog.yes_button.text == "はじめる" and dialog.no_button.text == "はじめない")
+	_expect("ダイアログ: 対局をはじめるかを聞くときは強さのボタンを「つよい」「ふつう」「よわい」の順に出す", dialog.choice_buttons.map(func(b: Button) -> String: return b.text) == ["つよい", "ふつう", "よわい"] and dialog.choice_buttons[0].is_visible_in_tree())
+	_expect("ダイアログ: 対局をはじめるかを聞くときは今の強さのボタンを押した状態にする", dialog.choice_buttons[1].button_pressed and not dialog.choice_buttons[0].button_pressed)
+	var panel: Control = dialog.message_label.get_parent().get_parent()
+	_expect("ダイアログ: 強さのボタンを出しても縦長の画面の幅 720px に収まる", panel.get_combined_minimum_size().x <= 720.0)
+	dialog.choice_buttons[2].button_pressed = true
+	_expect("ダイアログ: 強さのボタンは 1 つだけ押せる", not dialog.choice_buttons[1].button_pressed)
+	dialog._on_yes_pressed()
+	await process_frame
+	_expect("ダイアログ: 「はじめる」を押すと選んだ強さを返す", chosen[0] == AiLevel.Level.WEAK)
+
+	ask_new_game.call()
+	dialog.choice_buttons[0].button_pressed = true
+	dialog._on_no_pressed()
+	await process_frame
+	_expect("ダイアログ: 「はじめない」を押すと -1 を返す", chosen[0] == -1)
+
+	dialogs.request_resign()
+	_expect("ダイアログ: ほかのことを聞くときは強さのボタンを隠す", not dialog.choice_buttons[0].is_visible_in_tree())
 	dialog._on_no_pressed()
 
 	dialog.queue_free()

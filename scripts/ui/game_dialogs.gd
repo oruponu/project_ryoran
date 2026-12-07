@@ -10,8 +10,8 @@ func _init(common_dialog: CommonDialog) -> void:
 	_common_dialog = common_dialog
 
 
-func request_new_game() -> bool:
-	return await _common_dialog.ask_user("対局をはじめますか？", "はじめる", "はじめない", true)
+func request_new_game(selected_level: int) -> int:
+	return await _common_dialog.ask_user_with_choices("対局をはじめますか？", GameConfig.AI_LEVEL_NAMES, selected_level, "はじめる", "はじめない", true)
 
 
 func request_resign() -> bool:
