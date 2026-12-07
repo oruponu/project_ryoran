@@ -34,6 +34,7 @@ var background: Background
 var is_game_active: bool = false
 var is_ai_thinking: bool = false
 var is_piece_moving: bool = false
+var ai_level: AiLevel.Level = AiLevel.Level.STRONG
 var _ending: Dictionary = {}
 var _hint_moves: Array[Dictionary] = []
 var _is_hint_shown: bool = false
@@ -115,11 +116,11 @@ func _on_history_entries_changed() -> void:
 func _on_new_game_button_pressed() -> void:
 	input_controller.cancel_holding()
 
-	var level: int = await game_dialogs.request_new_game(AiLevel.Level.STRONG)
+	var level: int = await game_dialogs.request_new_game(ai_level)
 	if level < 0:
 		return
 
-	_reset_game()
+	_reset_game(level as AiLevel.Level)
 
 
 func _on_undo_button_pressed() -> void:
@@ -177,18 +178,19 @@ func _update_button_states() -> void:
 	resign_button.disabled = game_state.move_history.is_empty()
 
 
-func _reset_game() -> void:
-	_set_up_game([])
+func _reset_game(level: AiLevel.Level) -> void:
+	_set_up_game([], level)
 	_save_game()
 
 
 func _restore_game() -> void:
 	var saved := GameSave.read(GameConfig.save_path)
-	if saved.is_empty() or not saved.ending.is_empty() or not _set_up_game(saved.moves):
-		_reset_game()
+	var level := AiLevel.from_saved(saved.get("level"))
+	if saved.is_empty() or not saved.ending.is_empty() or not _set_up_game(saved.moves, level):
+		_reset_game(level)
 
 
-func _set_up_game(moves: Array) -> bool:
+func _set_up_game(moves: Array, level: AiLevel.Level) -> bool:
 	game_state.reset()
 	input_controller.reset()
 	is_game_active = true
@@ -197,6 +199,9 @@ func _set_up_game(moves: Array) -> bool:
 	_clear_hint()
 
 	engine_worker.stop()
+	ai_level = level
+	engine_worker.ai_level = level
+	gote_turn_card.set_level_name(GameConfig.AI_LEVEL_NAMES[level])
 	win_rate_bar.reset_bar(true)
 	game_state.setup_starting_position()
 	game_referee.start()
@@ -257,7 +262,7 @@ func _find_moving_piece(move: Dictionary) -> PieceState:
 
 
 func _save_game() -> void:
-	GameSave.write(GameConfig.save_path, game_state.move_history, _ending)
+	GameSave.write(GameConfig.save_path, game_state.move_history, _ending, ai_level)
 
 
 func _unhandled_input(event: InputEvent) -> void:

@@ -144,7 +144,7 @@ func _check_rebuild(main: Node2D) -> void:
 	_expect("作り直し前: 駒台の歩の枚数を表示している", stand._labels[PieceState.Type.PAWN].visible)
 
 	var old_pieces: Array = board_view._nodes.values()
-	main._reset_game()
+	main._reset_game(AiLevel.Level.STRONG)
 	await process_frame
 
 	_expect("作り直し: 元の駒ノードをすべて解放する", old_pieces.all(func(piece): return not is_instance_valid(piece)))
@@ -429,7 +429,7 @@ func _check_capture_after_landing(main: Node2D) -> void:
 
 
 func _check_input_blocked_while_moving(main: Node2D) -> void:
-	main._reset_game()
+	main._reset_game(AiLevel.Level.STRONG)
 	await process_frame
 
 	var state: PieceState = main.game_state.get_piece(6, 6)

@@ -6,7 +6,7 @@ extends RefCounted
 const VERSION = 1
 
 
-static func write(path: String, history: Array[MoveRecord], ending: Dictionary) -> void:
+static func write(path: String, history: Array[MoveRecord], ending: Dictionary, ai_level: int) -> void:
 	if path.is_empty():
 		return
 
@@ -18,7 +18,7 @@ static func write(path: String, history: Array[MoveRecord], ending: Dictionary) 
 	if file == null:
 		push_error("GameSave.write: 保存できません (%s)" % error_string(FileAccess.get_open_error()))
 		return
-	file.store_string(JSON.stringify({"version": VERSION, "moves": moves, "ending": ending}))
+	file.store_string(JSON.stringify({"version": VERSION, "moves": moves, "ending": ending, "level": ai_level}))
 
 
 static func read(path: String) -> Dictionary:

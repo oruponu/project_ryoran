@@ -21,6 +21,11 @@ func _initialize() -> void:
 	await _check_mate_by_move()
 	await _check_invalid_save()
 	await _check_new_game_clears_save()
+	await _check_restore_level()
+	await _check_restore_save_without_level()
+	await _check_restore_ended_game_keeps_level()
+	await _check_new_game_saves_level()
+	await _check_cancel_new_game_keeps_level()
 
 	DirAccess.remove_absolute(SAVE_PATH)
 	print("== save_selftest: %s ==" % ("FAIL (%d)" % _failures if _failures > 0 else "ALL PASS"))
@@ -199,7 +204,7 @@ func _check_new_game_clears_save() -> void:
 		"ending": {},
 	})
 	var main := await _start_main()
-	main._reset_game()
+	main._reset_game(AiLevel.Level.STRONG)
 	await process_frame
 	_expect("保存: 新規対局で保存した手を消す", _read_save().get("moves", [1]).is_empty())
 	await _finish_main(main)
@@ -280,4 +285,58 @@ func _check_mate_by_move() -> void:
 	await process_frame
 	main.common_dialog._on_yes_pressed()
 	await process_frame
+	await _finish_main(main)
+
+
+func _check_restore_level() -> void:
+	_write_save({"version": 1, "moves": [_move(2, 6, 2, 5, PieceState.Type.PAWN)], "ending": {}, "level": 2})
+	var main := await _start_main()
+	_expect("再開: 保存した強さで始める", main.ai_level == AiLevel.Level.WEAK and main.engine_worker.ai_level == AiLevel.Level.WEAK)
+	_expect("再開: 保存した強さの「よわい」を後手の札に表示する", main.gote_turn_card.level_label.text == "よわい")
+	await _finish_main(main)
+
+
+func _check_restore_save_without_level() -> void:
+	_write_save({"version": 1, "moves": [_move(2, 6, 2, 5, PieceState.Type.PAWN)], "ending": {}})
+	var main := await _start_main()
+	_expect("再開: 強さが入っていない保存ファイルは「つよい」で始める", main.ai_level == AiLevel.Level.STRONG and main.gote_turn_card.level_label.text == "つよい")
+	_expect("再開: 強さが入っていない保存ファイルでも指した手を戻す", main.game_state.move_history.size() == 1)
+	await _finish_main(main)
+
+
+func _check_restore_ended_game_keeps_level() -> void:
+	_write_save({
+		"version": 1,
+		"moves": [_move(2, 6, 2, 5, PieceState.Type.PAWN)],
+		"ending": {"type": GameEnding.Type.RESIGNATION, "is_sente_win": false},
+		"level": 1,
+	})
+	var main := await _start_main()
+	_expect("再開: 終局の結果が入った保存ファイルでも強さは引き継ぐ", main.ai_level == AiLevel.Level.NORMAL)
+	_expect("保存: 終局の結果が入った保存ファイルを空の対局で上書きしても強さは残す", _read_save().get("level") == 1)
+	await _finish_main(main)
+
+
+func _check_new_game_saves_level() -> void:
+	_write_save({"version": 1, "moves": [_move(2, 6, 2, 5, PieceState.Type.PAWN)], "ending": {}, "level": 0})
+	var main := await _start_main()
+	main._on_new_game_button_pressed()
+	main.common_dialog.choice_buttons[2].button_pressed = true
+	main.common_dialog._on_yes_pressed()
+	await process_frame
+	_expect("保存: 新規対局で選んだ強さを保存する", _read_save().get("level") == 2 and _read_save().get("moves", [1]).is_empty())
+	_expect("新規対局: 選んだ強さで AI が探索して後手の札に表示する", main.ai_level == AiLevel.Level.WEAK and main.engine_worker.ai_level == AiLevel.Level.WEAK and main.gote_turn_card.level_label.text == "よわい")
+	await _finish_main(main)
+
+
+func _check_cancel_new_game_keeps_level() -> void:
+	_write_save({"version": 1, "moves": [_move(2, 6, 2, 5, PieceState.Type.PAWN)], "ending": {}, "level": 1})
+	var main := await _start_main()
+	main._on_new_game_button_pressed()
+	_expect("新規対局: 今の対局の強さのボタンを押した状態でダイアログを出す", main.common_dialog.choice_buttons[1].button_pressed)
+	main.common_dialog.choice_buttons[2].button_pressed = true
+	main.common_dialog._on_no_pressed()
+	await process_frame
+	_expect("新規対局: 「はじめない」を選ぶと強さを変えない", main.ai_level == AiLevel.Level.NORMAL and _read_save().get("level") == 1)
+	_expect("新規対局: 「はじめない」を選ぶと指した手を残す", main.game_state.move_history.size() == 1)
 	await _finish_main(main)
