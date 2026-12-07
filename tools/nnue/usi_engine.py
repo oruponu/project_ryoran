@@ -49,8 +49,9 @@ def parse_search_output(lines):
 
 
 class UsiEngine:
-    def __init__(self, path, options, timeout_sec):
+    def __init__(self, path, options, timeout_sec, args=()):
         self.path = str(path)
+        self.args = [str(a) for a in args]
         self.options = dict(options)
         self.timeout_sec = timeout_sec
         self._proc = None
@@ -66,7 +67,7 @@ class UsiEngine:
 
     def _launch(self):
         self._proc = subprocess.Popen(
-            [self.path],
+            [self.path, *self.args],
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
             stderr=subprocess.DEVNULL,
@@ -128,6 +129,11 @@ class UsiEngine:
             lines.append(line)
             if line.startswith("bestmove"):
                 return parse_search_output(lines)
+
+    def eval_sfen(self, sfen):
+        self._send(f"position sfen {sfen}")
+        self._send("eval")
+        return self._read_line(time.monotonic() + self.timeout_sec)
 
     def restart(self):
         self.close()
