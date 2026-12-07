@@ -37,6 +37,9 @@ func _initialize() -> void:
 	await _check_engine_depth_signal()
 	await _check_engine_stop()
 	await _check_engine_use_book()
+	_check_choose_move()
+	_check_level_from_saved()
+	await _check_weak_search()
 	await _check_progress()
 	await _check_book_final()
 	await _check_switch()
@@ -122,6 +125,56 @@ func _check_engine_use_book() -> void:
 	result = engine.search_top_moves(1)
 	await _wait_frames(2)
 	_expect("set_use_book: falseなら開始局面でも探索する", not depths.is_empty() and result.size() == 1)
+
+
+func _check_choose_move() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 12345
+	var moves := [{"id": 0, "win_rate": 0.60}, {"id": 1, "win_rate": 0.55}, {"id": 2, "win_rate": 0.40}]
+	var picked := {}
+	for i in 200:
+		picked[AiLevel.choose_move(moves, 0.10, rng).id] = true
+	_expect("choose_move: 最善手との勝率の差が許容範囲を超える手は選ばない", not picked.has(2))
+	_expect("choose_move: 許容範囲の手はどれも選ばれる", picked.has(0) and picked.has(1))
+	_expect("choose_move: 許容範囲が0なら最善手を選ぶ", AiLevel.choose_move(moves, 0.0, rng).id == 0)
+	_expect("choose_move: 手がなければ空を返す", AiLevel.choose_move([], 0.30, rng).is_empty())
+	_expect("choose_move: 詰みを読み切って1手だけ返ったときはその手を選ぶ", AiLevel.choose_move([moves[2]], 0.30, rng).id == 2)
+
+	var book := [{"id": 0, "win_rate": 0.5}, {"id": 1, "win_rate": 0.5}, {"id": 2, "win_rate": 0.5}]
+	picked = {}
+	for i in 200:
+		picked[AiLevel.choose_move(book, 0.10, rng).id] = true
+	_expect("choose_move: 勝率が同じ手はすべて候補にする", picked.size() == 3)
+
+
+func _check_level_from_saved() -> void:
+	_expect("from_saved: 2は「よわい」", AiLevel.from_saved(2.0) == AiLevel.Level.WEAK)
+	_expect("from_saved: 1は「ふつう」", AiLevel.from_saved(1) == AiLevel.Level.NORMAL)
+	_expect("from_saved: nullなら「つよい」", AiLevel.from_saved(null) == AiLevel.Level.STRONG)
+	_expect("from_saved: 範囲外の値と小数と文字列は「つよい」", [3, -1, 1.5, "2"].all(func(v: Variant) -> bool: return AiLevel.from_saved(v) == AiLevel.Level.STRONG))
+
+
+func _check_weak_search() -> void:
+	var worker := _make_worker(START_SFEN)
+	worker.ai_level = AiLevel.Level.WEAK
+	var recorder := Recorder.new(worker)
+	worker.request_search()
+	await _wait_until(func() -> bool: return not recorder.completed.is_empty(), 10000)
+	_expect("強さ: 「よわい」は開始局面でも定跡を使わず探索する", not recorder.progress.is_empty())
+	_expect("強さ: 「よわい」でも指し手が届く", recorder.completed.size() == 1 and not recorder.completed[0].is_empty())
+	_expect("強さ: 「よわい」は上位6手を求める", not recorder.progress.is_empty() and recorder.progress[0].size() == 6)
+
+	worker.request_analysis()
+	await _wait_until(func() -> bool: return worker._thread == null and not recorder.analysis.is_empty(), 5000)
+	_expect("強さ: 「よわい」でもヒントの解析は定跡を使う", recorder.analysis.size() == 1 and not recorder.analysis[0].is_empty())
+	worker.queue_free()
+
+	var strong := _make_worker(START_SFEN)
+	var strong_recorder := Recorder.new(strong)
+	strong.request_search()
+	await _wait_until(func() -> bool: return not strong_recorder.completed.is_empty(), 10000)
+	_expect("強さ: 「つよい」は開始局面で定跡を使う", strong_recorder.progress.is_empty() and strong_recorder.completed.size() == 1)
+	strong.queue_free()
 
 
 func _wait_until(condition: Callable, timeout_msec: int) -> bool:

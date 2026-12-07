@@ -15,6 +15,9 @@ const HINT_WIN_RATE_MARGIN = 0.01
 const AI_SEARCH_TIME_MSEC = 1000
 const ANALYSIS_TIME_MSEC = 30000
 const AI_LEVEL_NAMES: Array[String] = ["つよい", "ふつう", "よわい"]
+const AI_LEVEL_CANDIDATE_COUNTS: Array[int] = [1, 3, 6]
+const AI_LEVEL_WIN_RATE_MARGINS: Array[float] = [0.0, 0.10, 0.30]
+const AI_LEVEL_USES_BOOK: Array[bool] = [true, true, false]
 
 
 var save_path := "user://game.json"

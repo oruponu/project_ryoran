@@ -13,6 +13,8 @@ enum Kind { SEARCH, ANALYSIS }
 
 
 var analysis_time_msec: int = GameConfig.ANALYSIS_TIME_MSEC
+var ai_level: AiLevel.Level = AiLevel.Level.STRONG
+var rng := RandomNumberGenerator.new()
 
 var _sfen_serializer: SfenSerializer
 var _repetition_tracker: RepetitionTracker
@@ -75,7 +77,8 @@ func _start_next() -> void:
 	_engine.update_state_from_sfen(_sfen_serializer.to_sfen())
 	_engine.set_game_history(_repetition_tracker.history_hashes(), _repetition_tracker.history_in_checks())
 	_engine.set_time_limit_msec(GameConfig.AI_SEARCH_TIME_MSEC if is_search else analysis_time_msec)
-	var count := 1 if is_search else GameConfig.HINT_CANDIDATE_COUNT
+	_engine.set_use_book(not is_search or GameConfig.AI_LEVEL_USES_BOOK[ai_level])
+	var count := GameConfig.AI_LEVEL_CANDIDATE_COUNTS[ai_level] if is_search else GameConfig.HINT_CANDIDATE_COUNT
 
 	_running_kind = _next_kind
 	_is_discarded = false
@@ -133,4 +136,4 @@ func _on_thread_finished(moves: Array) -> void:
 			return
 
 	# 投了は空のDictionary
-	search_completed.emit(moves[0] if not moves.is_empty() else {})
+	search_completed.emit(AiLevel.choose_move(moves, GameConfig.AI_LEVEL_WIN_RATE_MARGINS[ai_level], rng))
