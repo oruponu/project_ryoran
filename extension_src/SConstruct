@@ -9,6 +9,9 @@ env = SConscript("godot-cpp/SConstruct", {"env": env, "customs": [File("build_op
 env["CXXFLAGS"] = [f for f in env["CXXFLAGS"] if not str(f).startswith("-std=")]
 env.Append(CXXFLAGS=["-std=c++23"])
 
+if env["platform"] == "web":
+    env.Append(CCFLAGS=["-msimd128"], LINKFLAGS=["-msimd128"])
+
 lib_name = "shogi_engine"
 
 # tweak this if you want to use different folders, or more folders, to store your source code in.

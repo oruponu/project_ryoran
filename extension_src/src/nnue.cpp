@@ -3,8 +3,12 @@
 #include <cstdlib>
 #include <cstring>
 #include <functional>
+#include <span>
 #include <utility>
 #include <vector>
+#if defined(__wasm_simd128__)
+#include <wasm_simd128.h>
+#endif
 
 using Shogi::PieceType;
 using Shogi::Turn;
@@ -137,6 +141,84 @@ bool within_accumulator_bound(const NetData &candidate) {
 	return true;
 }
 
+#if defined(__wasm_simd128__)
+constexpr int TILE_VECTORS = 8;
+constexpr int TILE_SIZE = TILE_VECTORS * 8;
+static_assert(Nnue::FT_SIZE % TILE_SIZE == 0 && X_SIZE % 16 == 0 && Nnue::L1_SIZE % 16 == 0 && Nnue::L2_SIZE % 16 == 0);
+
+void accumulate_columns(const int16_t *source, int16_t *destination, std::span<const int> removed,
+		std::span<const int> added) {
+	for (int base = 0; base < Nnue::FT_SIZE; base += TILE_SIZE) {
+		v128_t sums[TILE_VECTORS];
+		for (int k = 0; k < TILE_VECTORS; ++k) {
+			sums[k] = wasm_v128_load(source + base + k * 8);
+		}
+		for (int feature : removed) {
+			const int16_t *weights = net.ft_weight[feature] + base;
+			for (int k = 0; k < TILE_VECTORS; ++k) {
+				sums[k] = wasm_i16x8_sub(sums[k], wasm_v128_load(weights + k * 8));
+			}
+		}
+		for (int feature : added) {
+			const int16_t *weights = net.ft_weight[feature] + base;
+			for (int k = 0; k < TILE_VECTORS; ++k) {
+				sums[k] = wasm_i16x8_add(sums[k], wasm_v128_load(weights + k * 8));
+			}
+		}
+		for (int k = 0; k < TILE_VECTORS; ++k) {
+			wasm_v128_store(destination + base + k * 8, sums[k]);
+		}
+	}
+}
+
+v128_t reduce_add4(v128_t s0, v128_t s1, v128_t s2, v128_t s3) {
+	v128_t t0 = wasm_i32x4_add(wasm_i32x4_shuffle(s0, s1, 0, 4, 1, 5), wasm_i32x4_shuffle(s0, s1, 2, 6, 3, 7));
+	v128_t t1 = wasm_i32x4_add(wasm_i32x4_shuffle(s2, s3, 0, 4, 1, 5), wasm_i32x4_shuffle(s2, s3, 2, 6, 3, 7));
+	return wasm_i32x4_add(wasm_i32x4_shuffle(t0, t1, 0, 1, 4, 5), wasm_i32x4_shuffle(t0, t1, 2, 3, 6, 7));
+}
+
+template <int IN>
+v128_t dot_product4(const int16_t *input, const int8_t (*weights)[IN]) {
+	v128_t sums[4] = { wasm_i32x4_splat(0), wasm_i32x4_splat(0), wasm_i32x4_splat(0), wasm_i32x4_splat(0) };
+	for (int j = 0; j < IN; j += 16) {
+		v128_t low = wasm_v128_load(input + j);
+		v128_t high = wasm_v128_load(input + j + 8);
+		for (int r = 0; r < 4; ++r) {
+			v128_t w = wasm_v128_load(weights[r] + j);
+			sums[r] = wasm_i32x4_add(sums[r], wasm_i32x4_dot_i16x8(wasm_i16x8_extend_low_i8x16(w), low));
+			sums[r] = wasm_i32x4_add(sums[r], wasm_i32x4_dot_i16x8(wasm_i16x8_extend_high_i8x16(w), high));
+		}
+	}
+	return reduce_add4(sums[0], sums[1], sums[2], sums[3]);
+}
+
+template <int IN>
+int32_t dot_product(const int16_t *input, const int8_t *weights) {
+	v128_t sum = wasm_i32x4_splat(0);
+	for (int j = 0; j < IN; j += 16) {
+		v128_t w = wasm_v128_load(weights + j);
+		sum = wasm_i32x4_add(sum, wasm_i32x4_dot_i16x8(wasm_i16x8_extend_low_i8x16(w), wasm_v128_load(input + j)));
+		sum = wasm_i32x4_add(sum, wasm_i32x4_dot_i16x8(wasm_i16x8_extend_high_i8x16(w), wasm_v128_load(input + j + 8)));
+	}
+	sum = wasm_i32x4_add(sum, wasm_i32x4_shuffle(sum, sum, 2, 3, 0, 1));
+	sum = wasm_i32x4_add(sum, wasm_i32x4_shuffle(sum, sum, 1, 0, 3, 2));
+	return wasm_i32x4_extract_lane(sum, 0);
+}
+
+template <int IN, int OUT>
+void affine_clipped(const int16_t *input, const int8_t (*weights)[IN], const int32_t *bias, int16_t *output) {
+	const v128_t zero = wasm_i32x4_splat(0);
+	const v128_t limit = wasm_i32x4_splat(127);
+	for (int i = 0; i < OUT; i += 8) {
+		v128_t low = wasm_i32x4_add(dot_product4<IN>(input, weights + i), wasm_v128_load(bias + i));
+		v128_t high = wasm_i32x4_add(dot_product4<IN>(input, weights + i + 4), wasm_v128_load(bias + i + 4));
+		low = wasm_i32x4_min(wasm_i32x4_max(wasm_i32x4_shr(low, 6), zero), limit);
+		high = wasm_i32x4_min(wasm_i32x4_max(wasm_i32x4_shr(high, 6), zero), limit);
+		wasm_v128_store(output + i, wasm_i16x8_narrow_i32x4(low, high));
+	}
+}
+#endif
+
 } // namespace
 
 bool Nnue::load(std::span<const uint8_t> data) {
@@ -190,6 +272,10 @@ void Nnue::refresh(const BoardState &board, Accumulator &acc) {
 	std::array<int, MAX_ACTIVE> features;
 	for (Turn perspective : { Turn::SENTE, Turn::GOTE }) {
 		int16_t *values = acc.values[std::to_underlying(perspective)];
+#if defined(__wasm_simd128__)
+		int count = active_features(board, perspective, features);
+		accumulate_columns(net.ft_bias, values, {}, std::span<const int>(features.data(), count));
+#else
 		std::memcpy(values, net.ft_bias, sizeof(net.ft_bias));
 		int count = active_features(board, perspective, features);
 		for (int i = 0; i < count; ++i) {
@@ -198,6 +284,7 @@ void Nnue::refresh(const BoardState &board, Accumulator &acc) {
 				values[element] = static_cast<int16_t>(values[element] + weights[element]);
 			}
 		}
+#endif
 	}
 }
 
@@ -212,7 +299,9 @@ void Nnue::update(const BoardState &board, const Shogi::UndoInfo &undo, const Ac
 	std::array<int, 6> added;
 	int removed_count = 0;
 	int added_count = 0;
+#if !defined(__wasm_simd128__)
 	std::memcpy(&acc, &parent, sizeof(acc));
+#endif
 
 	for (Turn perspective : { Turn::SENTE, Turn::GOTE }) {
 		removed_count = 0;
@@ -244,6 +333,11 @@ void Nnue::update(const BoardState &board, const Shogi::UndoInfo &undo, const Ac
 			}
 		}
 
+#if defined(__wasm_simd128__)
+		int side = std::to_underlying(perspective);
+		accumulate_columns(parent.values[side], acc.values[side], std::span<const int>(removed.data(), removed_count),
+				std::span<const int>(added.data(), added_count));
+#else
 		int16_t *values = acc.values[std::to_underlying(perspective)];
 		for (int i = 0; i < removed_count; ++i) {
 			const int16_t *weights = net.ft_weight[removed[i]];
@@ -257,6 +351,7 @@ void Nnue::update(const BoardState &board, const Shogi::UndoInfo &undo, const Ac
 				values[element] = static_cast<int16_t>(values[element] + weights[element]);
 			}
 		}
+#endif
 	}
 }
 
@@ -269,6 +364,22 @@ int Nnue::evaluate(const BoardState &board, const Accumulator &acc) {
 	const int16_t *own = acc.values[std::to_underlying(turn)];
 	const int16_t *opponent = acc.values[1 - std::to_underlying(turn)];
 
+#if defined(__wasm_simd128__)
+	alignas(16) int16_t x[X_SIZE];
+	const v128_t zero = wasm_i16x8_splat(0);
+	const v128_t limit = wasm_i16x8_splat(127);
+	for (int i = 0; i < FT_SIZE; i += 8) {
+		wasm_v128_store(x + i, wasm_i16x8_min(wasm_i16x8_max(wasm_v128_load(own + i), zero), limit));
+		wasm_v128_store(x + FT_SIZE + i, wasm_i16x8_min(wasm_i16x8_max(wasm_v128_load(opponent + i), zero), limit));
+	}
+
+	alignas(16) int16_t y1[L1_SIZE];
+	affine_clipped<X_SIZE, L1_SIZE>(x, net.w1, net.b1, y1);
+	alignas(16) int16_t y2[L2_SIZE];
+	affine_clipped<L1_SIZE, L2_SIZE>(y1, net.w2, net.b2, y2);
+
+	int32_t out = net.b3 + dot_product<L2_SIZE>(y2, net.w3);
+#else
 	int32_t x[X_SIZE];
 	for (int i = 0; i < FT_SIZE; ++i) {
 		x[i] = std::clamp<int32_t>(own[i], 0, 127);
@@ -297,6 +408,7 @@ int Nnue::evaluate(const BoardState &board, const Accumulator &acc) {
 	for (int i = 0; i < L2_SIZE; ++i) {
 		out += net.w3[i] * y2[i];
 	}
+#endif
 
 	int64_t centipawns = static_cast<int64_t>(out) * output_scale.num / output_scale.den;
 	return static_cast<int>(std::clamp<int64_t>(centipawns, -MAX_EVAL, MAX_EVAL));
