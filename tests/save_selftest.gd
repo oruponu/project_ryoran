@@ -28,6 +28,13 @@ func _initialize() -> void:
 	await _check_restore_ended_game_keeps_level()
 	await _check_new_game_saves_level()
 	await _check_cancel_new_game_keeps_level()
+	await _check_restore_ai_first()
+	await _check_undo_ai_first()
+	await _check_human_game()
+	await _check_human_mated()
+	await _check_resign_winners()
+	await _check_sennichite_each_mode()
+	await _check_restore_unflips()
 
 	DirAccess.remove_absolute(SAVE_PATH)
 	print("== save_selftest: %s ==" % ("FAIL (%d)" % _failures if _failures > 0 else "ALL PASS"))
@@ -69,6 +76,38 @@ func _write_save(data: Variant) -> void:
 func _read_save() -> Dictionary:
 	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(SAVE_PATH))
 	return data if data is Dictionary else {}
+
+
+func _write_game(moves: Array, settings: Dictionary) -> void:
+	var data := {"version": 1, "moves": moves, "ending": {}}
+	data.merge(settings)
+	_write_save(data)
+
+
+func _rook_shuffle(first_is_sente: bool, count: int) -> Array:
+	var sente_out := _move(7, 7, 6, 7, PieceState.Type.ROOK)
+	var gote_out := _move(1, 1, 2, 1, PieceState.Type.ROOK)
+	var sente_back := _move(6, 7, 7, 7, PieceState.Type.ROOK)
+	var gote_back := _move(2, 1, 1, 1, PieceState.Type.ROOK)
+	var cycle := [sente_out, gote_out, sente_back, gote_back] if first_is_sente else [gote_out, sente_out, gote_back, sente_back]
+	var moves := []
+	for i in count:
+		moves.append(cycle[i % 4])
+	return moves
+
+
+func _sente_pawn() -> Dictionary:
+	return _move(2, 6, 2, 5, PieceState.Type.PAWN)
+
+
+func _gote_pawn() -> Dictionary:
+	return _move(6, 2, 6, 3, PieceState.Type.PAWN)
+
+
+func _wait_for_dialog(main: Node2D) -> void:
+	var deadline := Time.get_ticks_msec() + 10000
+	while not main.common_dialog.visible and Time.get_ticks_msec() < deadline:
+		await process_frame
 
 
 func _move(from_col: int, from_row: int, to_col: int, to_row: int, piece_type: PieceState.Type, is_promotion: bool = false) -> Dictionary:
@@ -370,4 +409,117 @@ func _check_save_settings() -> void:
 	main._save_game()
 	var data := _read_save()
 	_expect("保存: 対局の形・先後・強さを保存する", data.get("opponent") == 1 and data.get("player_is_gote") == true and data.get("level") == 2)
+	await _finish_main(main)
+
+
+func _check_restore_ai_first() -> void:
+	_write_game([], {"opponent": 0, "player_is_gote": true})
+	var main := await _start_main()
+	var deadline := Time.get_ticks_msec() + 10000
+	while (main.game_state.move_history.size() < 1 or main.is_ai_thinking) and Time.get_ticks_msec() < deadline:
+		await process_frame
+	_expect("再開: 先後が「後手」の保存ファイルでは AI が先手の初手を指す", main.game_state.move_history.size() == 1)
+	_expect("再開: 先後が「後手」の保存ファイルでは盤を反転する", main.board.is_flipped)
+	_expect("再開: 先後が「後手」の保存ファイルでは先手の札の名前を「AI」にする", main.sente_turn_card.name_label.text == "AI")
+	_expect("再開: 先後が「後手」の保存ファイルでは先手の札に強さを表示する", main.sente_turn_card.level_label.visible)
+	_expect("再開: 先後が「後手」の保存ファイルでは後手の札の名前を「あなた」にする", main.gote_turn_card.name_label.text == "あなた")
+	_expect("再開: 先後が「後手」の保存ファイルでは後手の札の強さを隠す", not main.gote_turn_card.level_label.visible)
+	_expect("再開: 先後が「後手」の保存ファイルでは先手の駒台を奥側に置く", main.sente_piece_stand.is_far_side())
+	await _finish_main(main)
+
+
+func _check_undo_ai_first() -> void:
+	_write_game([_sente_pawn()], {"opponent": 0, "player_is_gote": true})
+	var main := await _start_main()
+	_expect("待った: 先後が「後手」で AI の初手だけの局面では待ったを押せない", main.undo_button.disabled)
+	await _finish_main(main)
+
+	_write_game([_sente_pawn(), _gote_pawn(), _move(8, 6, 8, 5, PieceState.Type.PAWN)], {"opponent": 0, "player_is_gote": true})
+	main = await _start_main()
+	main._on_undo_button_pressed()
+	_expect("待った: 先後が「後手」なら AI の手と人間の手の 2 手を戻す", main.game_state.move_history.size() == 1)
+	await _finish_main(main)
+
+
+func _check_human_game() -> void:
+	_write_game([_sente_pawn(), _gote_pawn()], {"opponent": 1})
+	var main := await _start_main()
+	_expect("再開: 対局の形が「ふたりで対局」の保存ファイルでは盤を反転しない", not main.board.is_flipped)
+	_expect("再開: 対局の形が「ふたりで対局」の保存ファイルでは両方の札の名前を「先手」「後手」にする", main.sente_turn_card.name_label.text == "先手" and main.gote_turn_card.name_label.text == "後手")
+	_expect("再開: 対局の形が「ふたりで対局」の保存ファイルでは両方の札の強さを隠す", not main.sente_turn_card.level_label.visible and not main.gote_turn_card.level_label.visible)
+	_expect("再開: 対局の形が「ふたりで対局」の保存ファイルでは AI は考えない", not main.is_ai_thinking)
+	main._on_undo_button_pressed()
+	_expect("待った: 「ふたりで対局」では 1 手だけ戻す", main.game_state.move_history.size() == 1)
+	main._on_undo_button_pressed()
+	_expect("待った: 「ふたりで対局」では 1 手目も戻す", main.game_state.move_history.is_empty())
+	await _finish_main(main)
+
+
+func _check_human_mated() -> void:
+	var moves: Array = JSON.parse_string(SENTE_MATED_MOVES)
+	_write_game(moves, {"opponent": 1})
+	var main := await _start_main()
+	await _wait_for_dialog(main)
+	_expect("再開: 「ふたりで対局」で詰まされた局面なら「先手の玉が詰まされました」と聞き直す", main.common_dialog.visible and main.common_dialog.message_label.text.contains("先手の玉が詰まされました"))
+	main.common_dialog._on_no_pressed()
+	await process_frame
+	_expect("再開: 「ふたりで対局」の聞き直しで待ったを選ぶと 1 手だけ戻す", main.game_state.move_history.size() == moves.size() - 1)
+	await _finish_main(main)
+
+
+func _check_resign_winners() -> void:
+	var cases := [
+		["対局の終了: 先後が「先手」の対局で AI が投了すると先手の勝ちとして終局する", [_sente_pawn()], {"opponent": 0, "player_is_gote": false}, true],
+		["対局の終了: 先後が「先手」の対局で人間が投了すると後手の勝ちとして終局する", [_sente_pawn(), _gote_pawn()], {"opponent": 0, "player_is_gote": false}, false],
+		["対局の終了: 先後が「後手」の対局で AI が投了すると後手の勝ちとして終局する", [], {"opponent": 0, "player_is_gote": true}, false],
+		["対局の終了: 先後が「後手」の対局で人間が投了すると先手の勝ちとして終局する", [_sente_pawn()], {"opponent": 0, "player_is_gote": true}, true],
+		["対局の終了: 「ふたりで対局」で後手が投了すると先手の勝ちとして終局する", [_sente_pawn()], {"opponent": 1}, true],
+	]
+	for c: Array in cases:
+		_write_game(c[1], c[2])
+		var main := await _start_main()
+		if main._is_ai_turn():
+			main.engine_worker.stop()
+			main._on_search_completed({})
+		else:
+			main._on_resign_button_pressed()
+			main.common_dialog._on_yes_pressed()
+		await process_frame
+		await _wait_for_dialog(main)
+		_expect(c[0], main._ending.get("is_sente_win") == c[3])
+		main.common_dialog._on_yes_pressed()
+		await process_frame
+		await _finish_main(main)
+
+
+func _check_sennichite_each_mode() -> void:
+	var sente_repeats: Array = [_sente_pawn()] + _rook_shuffle(false, 11)
+	var start_repeats := _rook_shuffle(true, 11)
+	var cases := [
+		["対局の終了: 先後が「先手」の対局で同じ局面が 4 回現れると千日手として終局する", sente_repeats, {"opponent": 0, "player_is_gote": false}, Vector2i(6, 7), Vector2i(7, 7)],
+		["対局の終了: 先後が「後手」の対局で同じ局面が 4 回現れると千日手として終局する", start_repeats, {"opponent": 0, "player_is_gote": true}, Vector2i(2, 1), Vector2i(1, 1)],
+		["対局の終了: 「ふたりで対局」で同じ局面が 4 回現れると千日手として終局する", start_repeats, {"opponent": 1}, Vector2i(2, 1), Vector2i(1, 1)],
+	]
+	for c: Array in cases:
+		_write_game(c[1], c[2])
+		var main := await _start_main()
+		var from: Vector2i = c[3]
+		var to: Vector2i = c[4]
+		main._on_move_submitted(main.game_state.get_piece(from.x, from.y), to.x, to.y, PromotionMode.Type.FORCE_STAY)
+		await _wait_for_dialog(main)
+		_expect(c[0], main._ending.get("type") == GameEnding.Type.SENNICHITE)
+		main.common_dialog._on_yes_pressed()
+		await process_frame
+		await _finish_main(main)
+
+
+func _check_restore_unflips() -> void:
+	_write_game([], {"opponent": 0, "player_is_gote": true})
+	var main := await _start_main()
+	main._reset_game(MatchSettings.from_saved({"opponent": 1}))
+	var sente_pawn: PieceState = main.game_state.get_piece(2, 6)
+	_expect("新規対局: 盤を反転した対局のあとに「ふたりで対局」を始めると盤の反転を解除する", not main.board.is_flipped)
+	_expect("新規対局: 盤を反転した対局のあとに「ふたりで対局」を始めると先手の駒の回転を 0° に戻す", main.board_view._node_for(sente_pawn).rotation_degrees == 0.0)
+	_expect("新規対局: 盤を反転した対局のあとに「ふたりで対局」を始めると先手の駒台を手前側に戻す", not main.sente_piece_stand.is_far_side())
+	_expect("新規対局: 盤を反転した対局のあとに「ふたりで対局」を始めると両方の札の名前を「先手」「後手」にする", main.sente_turn_card.name_label.text == "先手" and main.gote_turn_card.name_label.text == "後手")
 	await _finish_main(main)

@@ -201,9 +201,7 @@ func _set_up_game(moves: Array, new_settings: MatchSettings) -> bool:
 	_clear_hint()
 
 	engine_worker.stop()
-	settings = new_settings
-	engine_worker.ai_level = settings.ai_level
-	gote_turn_card.set_level_name(GameConfig.AI_LEVEL_NAMES[settings.ai_level])
+	_apply_settings(new_settings)
 	win_rate_bar.reset_bar(true)
 	game_state.setup_starting_position()
 	game_referee.start()
@@ -228,6 +226,25 @@ func _set_up_game(moves: Array, new_settings: MatchSettings) -> bool:
 		engine_worker.request_analysis()
 	_update_button_states()
 	return true
+
+
+func _apply_settings(new_settings: MatchSettings) -> void:
+	settings = new_settings
+	engine_worker.ai_level = settings.ai_level
+	var flipped := settings.is_board_flipped()
+	board_view.set_flipped(flipped)
+	layout.set_flipped(flipped)
+	var level_name: String = GameConfig.AI_LEVEL_NAMES[settings.ai_level]
+	for card: TurnCard in [sente_turn_card, gote_turn_card]:
+		var is_ai := settings.is_ai_side(card.is_gote)
+		card.set_player(_player_name(card.is_gote, is_ai), is_ai)
+		card.set_level_name(level_name)
+
+
+func _player_name(is_gote: bool, is_ai: bool) -> String:
+	if settings.opponent == MatchSettings.Opponent.HUMAN:
+		return "後手" if is_gote else "先手"
+	return "AI" if is_ai else "あなた"
 
 
 func _replay_move(saved_move: Variant) -> bool:
@@ -411,7 +428,7 @@ func _to_sente_win_rate(win_rate: float) -> float:
 func _on_search_completed(move: Dictionary) -> void:
 	# 投了かどうか
 	if move.is_empty():
-		await _end_game(GameEnding.Type.RESIGNATION, GameConfig.AI_IS_GOTE)
+		await _end_game(GameEnding.Type.RESIGNATION, not settings.player_is_gote)
 		is_ai_thinking = false
 		return
 
@@ -564,9 +581,9 @@ func _update_turn_display() -> void:
 
 
 func _is_ai_turn() -> bool:
-	return game_state.is_gote_turn() == GameConfig.AI_IS_GOTE
+	return settings.is_ai_side(game_state.is_gote_turn())
 
 
 func _has_player_move() -> bool:
-	var player_move_count := 1 if GameConfig.AI_IS_GOTE else 2
+	var player_move_count := 2 if settings.is_ai_side(false) else 1
 	return game_state.move_history.size() >= player_move_count

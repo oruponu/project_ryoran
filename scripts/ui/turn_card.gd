@@ -23,7 +23,6 @@ var _is_ai: bool = false
 
 func _ready() -> void:
 	theme_type_variation = &"TurnCard"
-	_is_ai = is_gote == GameConfig.AI_IS_GOTE
 
 	seal_label = Label.new()
 	seal_label.theme_type_variation = &"SealGoteLabel" if is_gote else &"SealSenteLabel"
@@ -39,7 +38,6 @@ func _ready() -> void:
 
 	name_label = Label.new()
 	name_label.theme_type_variation = &"TurnCardName"
-	name_label.text = "AI" if _is_ai else "あなた"
 
 	level_label = Label.new()
 	level_label.theme_type_variation = &"TurnCardStatus"
@@ -53,7 +51,6 @@ func _ready() -> void:
 
 	status_label = Label.new()
 	status_label.theme_type_variation = &"TurnCardStatus"
-	status_label.text = "考え中…" if _is_ai else "あなたの番"
 
 	var text_box := VBoxContainer.new()
 	text_box.add_theme_constant_override("separation", TEXT_SEPARATION)
@@ -67,6 +64,7 @@ func _ready() -> void:
 	row.add_child(text_box)
 	add_child(row)
 
+	set_player("AI" if is_gote else "あなた", is_gote)
 	set_active(false)
 
 
@@ -79,6 +77,14 @@ func set_active(active: bool) -> void:
 	is_active = active
 	status_label.visible = active
 	queue_redraw()
+
+
+func set_player(display_name: String, is_ai: bool) -> void:
+	_is_ai = is_ai
+	name_label.text = display_name
+	status_label.text = "考え中…" if is_ai else "あなたの番"
+	if not is_ai:
+		level_label.hide()
 
 
 func set_level_name(text: String) -> void:

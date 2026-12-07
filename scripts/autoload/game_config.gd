@@ -7,7 +7,6 @@ const BOARD_ROWS = 9
 const ROW_LABELS: Array[String] = ["一", "二", "三", "四", "五", "六", "七", "八", "九"]
 const COL_LABELS: Array[String] = ["９", "８", "７", "６", "５", "４", "３", "２", "１"]
 const SENNICHITE_COUNT = 4
-const AI_IS_GOTE = true
 const MIN_AI_RESPONSE_TIME_SEC = 0.5
 const PIECE_MOVE_TIME_SEC = 0.25
 const HINT_CANDIDATE_COUNT = 3
