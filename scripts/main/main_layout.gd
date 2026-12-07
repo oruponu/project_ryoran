@@ -22,6 +22,7 @@ const OVERLAY_Z_INDEX = 20
 
 
 var is_portrait_layout: bool = false
+var is_flipped: bool = false
 
 var _root: Node2D
 var _board: Board
@@ -40,6 +41,7 @@ var _background: Background
 
 var _landscape: Dictionary = {}
 var _last_window_size := Vector2i.ZERO
+var _last_visible_size := Vector2.ZERO
 
 
 func _init(
@@ -115,6 +117,7 @@ func update() -> void:
 func apply(portrait: bool, visible_size: Vector2) -> void:
 	var changed := portrait != is_portrait_layout
 	is_portrait_layout = portrait
+	_last_visible_size = visible_size
 
 	_set_button_height(PORTRAIT_BUTTON_HEIGHT if portrait else 0.0)
 	_history_button.visible = portrait
@@ -134,6 +137,12 @@ func apply(portrait: bool, visible_size: Vector2) -> void:
 
 	if changed:
 		layout_changed.emit(portrait)
+
+
+func set_flipped(flipped: bool) -> void:
+	is_flipped = flipped
+	if _last_visible_size != Vector2.ZERO:
+		apply(is_portrait_layout, _last_visible_size)
 
 
 func set_history_open(open: bool) -> void:
@@ -171,18 +180,18 @@ func _apply_portrait(visible_size: Vector2) -> void:
 	var block_top := PORTRAIT_HEADER_BOTTOM + (footer_top - PORTRAIT_HEADER_BOTTOM - block_height) / 2.0
 	var board_left := (visible_size.x - board_size) / 2.0
 	var board_top := block_top + stand_size.y + PORTRAIT_STAND_GAP
-	var sente_top := board_top + board_size + PORTRAIT_STAND_GAP
+	var near_top := board_top + board_size + PORTRAIT_STAND_GAP
 
-	_gote_stand.position = Vector2(board_left, block_top)
+	_far_stand().position = Vector2(board_left, block_top)
 	_board.position = Vector2(board_left + Board.MARGIN, board_top + Board.MARGIN)
-	_sente_stand.position = Vector2(board_left + board_size - stand_size.x, sente_top)
-	_win_rate_bar.position = Vector2(board_left, sente_top + stand_size.y + PORTRAIT_WIN_RATE_GAP)
+	_near_stand().position = Vector2(board_left + board_size - stand_size.x, near_top)
+	_win_rate_bar.position = Vector2(board_left, near_top + stand_size.y + PORTRAIT_WIN_RATE_GAP)
 	_button_container.position = Vector2((visible_size.x - buttons_size.x) / 2.0, footer_top)
 
-	_gote_turn_card.size = PORTRAIT_CARD_SIZE
-	_gote_turn_card.position = Vector2(board_left, PORTRAIT_TOP_ROW_Y)
-	_sente_turn_card.size = PORTRAIT_CARD_SIZE
-	_sente_turn_card.position = Vector2(board_left + PORTRAIT_CARD_SIZE.x + PORTRAIT_TOP_ROW_GAP, PORTRAIT_TOP_ROW_Y)
+	_far_card().size = PORTRAIT_CARD_SIZE
+	_far_card().position = Vector2(board_left, PORTRAIT_TOP_ROW_Y)
+	_near_card().size = PORTRAIT_CARD_SIZE
+	_near_card().position = Vector2(board_left + PORTRAIT_CARD_SIZE.x + PORTRAIT_TOP_ROW_GAP, PORTRAIT_TOP_ROW_Y)
 	_last_move_panel.size = PORTRAIT_LAST_MOVE_PANEL_SIZE
 	_last_move_panel.position = Vector2(board_left + (PORTRAIT_CARD_SIZE.x + PORTRAIT_TOP_ROW_GAP) * 2.0, PORTRAIT_TOP_ROW_Y)
 
@@ -197,15 +206,31 @@ func _apply_portrait(visible_size: Vector2) -> void:
 func _apply_landscape(visible_size: Vector2) -> void:
 	var offset := ((visible_size - LANDSCAPE_SIZE) / 2.0).round()
 	_board.position = _landscape.board + offset
-	_sente_stand.position = _landscape.sente_stand + offset
-	_gote_stand.position = _landscape.gote_stand + offset
+	_near_stand().position = _landscape.sente_stand + offset
+	_far_stand().position = _landscape.gote_stand + offset
 	_win_rate_bar.position = _landscape.win_rate_bar + offset
 	_button_container.position = _landscape.buttons_position + offset
 	_button_container.size = _landscape.buttons_size
-	_sente_turn_card.position = _landscape.sente_card_position + offset
-	_sente_turn_card.size = _landscape.card_size
-	_gote_turn_card.position = _landscape.gote_card_position + offset
-	_gote_turn_card.size = _landscape.card_size
+	_near_card().position = _landscape.sente_card_position + offset
+	_near_card().size = _landscape.card_size
+	_far_card().position = _landscape.gote_card_position + offset
+	_far_card().size = _landscape.card_size
 	_move_history_panel.position = _landscape.history_position + offset
 	_move_history_panel.size = _landscape.history_size
 	_move_history_panel.z_index = 0
+
+
+func _near_stand() -> PieceStand:
+	return _gote_stand if is_flipped else _sente_stand
+
+
+func _far_stand() -> PieceStand:
+	return _sente_stand if is_flipped else _gote_stand
+
+
+func _near_card() -> TurnCard:
+	return _gote_turn_card if is_flipped else _sente_turn_card
+
+
+func _far_card() -> TurnCard:
+	return _sente_turn_card if is_flipped else _gote_turn_card

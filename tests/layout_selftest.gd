@@ -29,6 +29,7 @@ func _initialize() -> void:
 	_check_portrait_visibility(main)
 	_check_history(main)
 	_check_wide(main, snapshot)
+	_check_flipped_layout(main, snapshot)
 	_check_restore(main, snapshot)
 
 	main.queue_free()
@@ -168,6 +169,33 @@ func _check_history(main: Node2D) -> void:
 	main.layout.apply(false, Vector2(1600, 900))
 	main.layout.apply(true, Vector2(720, 1280))
 	_expect("棋譜: 向きが変わると閉じる", not main.layout.is_history_open() and not main.history_backdrop.visible)
+
+
+func _check_flipped_layout(main: Node2D, snapshot: Dictionary) -> void:
+	main.layout.apply(false, Vector2(1600, 900))
+	main.layout.set_flipped(true)
+	_expect("横: 反転時は先手と後手の駒台の位置を入れ替える", main.sente_piece_stand.position == snapshot.gote_stand and main.gote_piece_stand.position == snapshot.sente_stand)
+	_expect("横: 反転時は先手と後手の札の位置を入れ替える", main.sente_turn_card.position == snapshot.gote_card and main.gote_turn_card.position == snapshot.sente_card)
+	main.layout.apply(true, Vector2(720, 1280))
+	_expect("縦: 反転時は先手の駒台を盤の上に置く", main.sente_piece_stand.position.y < main.board.position.y)
+	_expect("縦: 反転時は後手の駒台を盤の下に置く", main.gote_piece_stand.position.y > main.board.position.y)
+	_expect("縦: 反転時は先手の札を後手の札より左に置く", main.sente_turn_card.position.x < main.gote_turn_card.position.x)
+	_expect("縦: 反転時も盤・駒台・札・勝率バー・ボタン・直前の指し手が互いに重ならない", _no_overlap(main))
+	main.layout.apply(false, Vector2(1600, 900))
+	_expect("横に戻す: 反転時も先手の駒台を後手の駒台の位置に置く", main.sente_piece_stand.position == snapshot.gote_stand)
+	main.layout.set_flipped(false)
+	_expect("横: 反転を解除すると先手の駒台を元の位置に戻す", main.sente_piece_stand.position == snapshot.sente_stand)
+	_expect("横: 反転を解除すると後手の札を元の位置に戻す", main.gote_turn_card.position == snapshot.gote_card)
+
+
+func _no_overlap(main: Node2D) -> bool:
+	var rects := _rects(main)
+	var names: Array = rects.keys()
+	for i in range(names.size()):
+		for j in range(i + 1, names.size()):
+			if rects[names[i]].intersects(rects[names[j]]):
+				return false
+	return true
 
 
 func _check_restore(main: Node2D, snapshot: Dictionary) -> void:
