@@ -7,6 +7,7 @@ var _failures := 0
 func _initialize() -> void:
 	_check_theme_images()
 	_check_theme()
+	await _check_choice_button()
 	await _check_dialog()
 	await _check_win_rate_bar()
 	await _check_turn_card()
@@ -143,6 +144,36 @@ func _check_dialog() -> void:
 	dialog._on_no_pressed()
 
 	dialog.queue_free()
+	await process_frame
+
+
+func _check_choice_button() -> void:
+	var holder := Control.new()
+	holder.theme = WaTheme.create()
+	root.add_child(holder)
+	var longest := ChoiceButton.new()
+	longest.text = "ふたりで対局"
+	holder.add_child(longest)
+	var shortest := ChoiceButton.new()
+	shortest.text = "先手"
+	holder.add_child(shortest)
+	await process_frame
+	_expect("選択肢: 枠と地を描かない", shortest.get_theme_stylebox(&"normal") is StyleBoxEmpty and shortest.get_theme_stylebox(&"pressed") is StyleBoxEmpty and shortest.get_theme_stylebox(&"hover") is StyleBoxEmpty)
+	_expect("選択肢: 文字の大きさは 24px", shortest.get_theme_font_size(&"font_size") == 24)
+	_expect("選択肢: 選んでいない語を薄い和紙色で描く", shortest.get_theme_color(&"font_color") == Color("a59b90"))
+	_expect("選択肢: 選んだ語を和紙色で描く", shortest.get_theme_color(&"font_pressed_color") == Color("fbf8f0"))
+	_expect("選択肢: キーボードのフォーカスを受け取らない", shortest.focus_mode == Control.FOCUS_NONE)
+	_expect("選択肢: 押せる範囲は幅と高さとも 56px 以上", shortest.size.x >= 56.0 and shortest.size.y >= 56.0)
+	var font := longest.get_theme_font(&"font")
+	var text_width := font.get_string_size(longest.text, HORIZONTAL_ALIGNMENT_LEFT, -1, longest.get_theme_font_size(&"font_size")).x
+	var line: Rect2 = longest.underline_rect()
+	_expect("選択肢: 下線を語の幅と太さ 3px で描く", is_equal_approx(line.size.x, text_width) and line.size.y == 3.0)
+	_expect("選択肢: 下線を文字の下かつ押せる範囲の中に引く", line.position.y > longest.size.y / 2.0 and line.end.y <= longest.size.y and line.position.x >= 0.0 and line.end.x <= longest.size.x)
+	holder.queue_free()
+	var bare := ChoiceButton.new()
+	bare.text = "先手"
+	_expect("選択肢: テーマを設定する前でも下線の位置を計算できる", bare.underline_rect().size.y == 3.0)
+	bare.free()
 	await process_frame
 
 

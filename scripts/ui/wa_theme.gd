@@ -8,6 +8,7 @@ const SUMI_EDGE = Color("14110f")
 const WASHI = Color("fbf8f0")
 const SUB_TEXT = Color("c9c0b4")
 const DISABLED_TEXT = Color("8a8178")
+const CHOICE_TEXT = Color("a59b90")
 const SHU = Color("b8322a")
 const SHU_EDGE = Color("7a1f19")
 const RULE = Color("fbf8f055")
@@ -36,6 +37,7 @@ const DISABLED_ALPHA = 0.6
 static func create() -> Theme:
 	var theme := Theme.new()
 	_add_buttons(theme)
+	_add_choice_button(theme)
 	_add_panels(theme)
 	_add_labels(theme)
 	_add_scroll_bar(theme)
@@ -163,6 +165,20 @@ static func _add_buttons(theme: Theme) -> void:
 		"hover_top": Color("6a5f55"),
 		"hover_bottom": Color("524840"),
 	})
+
+
+static func _add_choice_button(theme: Theme) -> void:
+	theme.set_type_variation(&"ChoiceButton", &"Button")
+	for state: StringName in [&"normal", &"hover", &"pressed", &"hover_pressed", &"disabled", &"focus"]:
+		var box := StyleBoxEmpty.new()
+		box.content_margin_left = 12.0
+		box.content_margin_right = 12.0
+		theme.set_stylebox(state, &"ChoiceButton", box)
+	theme.set_font_size(&"font_size", &"ChoiceButton", 24)
+	theme.set_color(&"font_color", &"ChoiceButton", CHOICE_TEXT)
+	theme.set_color(&"font_hover_color", &"ChoiceButton", SUB_TEXT)
+	theme.set_color(&"font_pressed_color", &"ChoiceButton", WASHI)
+	theme.set_color(&"font_hover_pressed_color", &"ChoiceButton", WASHI)
 
 
 static func _frame_box(face: Color) -> StyleBoxTexture:
