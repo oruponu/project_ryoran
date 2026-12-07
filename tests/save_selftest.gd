@@ -12,6 +12,8 @@ var _failures := 0
 func _initialize() -> void:
 	root.get_node("GameConfig").save_path = SAVE_PATH
 
+	_check_settings_from_saved()
+	await _check_save_settings()
 	await _check_save_and_restore()
 	await _check_restore_with_hand()
 	await _check_restore_ended_game()
@@ -204,7 +206,7 @@ func _check_new_game_clears_save() -> void:
 		"ending": {},
 	})
 	var main := await _start_main()
-	main._reset_game(AiLevel.Level.STRONG)
+	main._reset_game(MatchSettings.new())
 	await process_frame
 	_expect("保存: 新規対局で保存した手を消す", _read_save().get("moves", [1]).is_empty())
 	await _finish_main(main)
@@ -291,7 +293,7 @@ func _check_mate_by_move() -> void:
 func _check_restore_level() -> void:
 	_write_save({"version": 1, "moves": [_move(2, 6, 2, 5, PieceState.Type.PAWN)], "ending": {}, "level": 2})
 	var main := await _start_main()
-	_expect("再開: 保存した強さで始める", main.ai_level == AiLevel.Level.WEAK and main.engine_worker.ai_level == AiLevel.Level.WEAK)
+	_expect("再開: 保存した強さで始める", main.settings.ai_level == AiLevel.Level.WEAK and main.engine_worker.ai_level == AiLevel.Level.WEAK)
 	_expect("再開: 保存した強さの「よわい」を後手の札に表示する", main.gote_turn_card.level_label.text == "よわい")
 	await _finish_main(main)
 
@@ -299,7 +301,7 @@ func _check_restore_level() -> void:
 func _check_restore_save_without_level() -> void:
 	_write_save({"version": 1, "moves": [_move(2, 6, 2, 5, PieceState.Type.PAWN)], "ending": {}})
 	var main := await _start_main()
-	_expect("再開: 強さが入っていない保存ファイルは「つよい」で始める", main.ai_level == AiLevel.Level.STRONG and main.gote_turn_card.level_label.text == "つよい")
+	_expect("再開: 強さが入っていない保存ファイルは「つよい」で始める", main.settings.ai_level == AiLevel.Level.STRONG and main.gote_turn_card.level_label.text == "つよい")
 	_expect("再開: 強さが入っていない保存ファイルでも指した手を戻す", main.game_state.move_history.size() == 1)
 	await _finish_main(main)
 
@@ -312,7 +314,7 @@ func _check_restore_ended_game_keeps_level() -> void:
 		"level": 1,
 	})
 	var main := await _start_main()
-	_expect("再開: 終局の結果が入った保存ファイルでも強さは引き継ぐ", main.ai_level == AiLevel.Level.NORMAL)
+	_expect("再開: 終局の結果が入った保存ファイルでも強さは引き継ぐ", main.settings.ai_level == AiLevel.Level.NORMAL)
 	_expect("保存: 終局の結果が入った保存ファイルを空の対局で上書きしても強さは残す", _read_save().get("level") == 1)
 	await _finish_main(main)
 
@@ -325,7 +327,7 @@ func _check_new_game_saves_level() -> void:
 	main.common_dialog._on_yes_pressed()
 	await process_frame
 	_expect("保存: 新規対局で選んだ強さを保存する", _read_save().get("level") == 2 and _read_save().get("moves", [1]).is_empty())
-	_expect("新規対局: 選んだ強さで AI が探索して後手の札に表示する", main.ai_level == AiLevel.Level.WEAK and main.engine_worker.ai_level == AiLevel.Level.WEAK and main.gote_turn_card.level_label.text == "よわい")
+	_expect("新規対局: 選んだ強さで AI が探索して後手の札に表示する", main.settings.ai_level == AiLevel.Level.WEAK and main.engine_worker.ai_level == AiLevel.Level.WEAK and main.gote_turn_card.level_label.text == "よわい")
 	await _finish_main(main)
 
 
@@ -337,6 +339,35 @@ func _check_cancel_new_game_keeps_level() -> void:
 	main.common_dialog.choice_buttons[2].button_pressed = true
 	main.common_dialog._on_no_pressed()
 	await process_frame
-	_expect("新規対局: 「はじめない」を選ぶと強さを変えない", main.ai_level == AiLevel.Level.NORMAL and _read_save().get("level") == 1)
+	_expect("新規対局: 「はじめない」を選ぶと強さを変えない", main.settings.ai_level == AiLevel.Level.NORMAL and _read_save().get("level") == 1)
 	_expect("新規対局: 「はじめない」を選ぶと指した手を残す", main.game_state.move_history.size() == 1)
+	await _finish_main(main)
+
+
+func _check_settings_from_saved() -> void:
+	var defaults := MatchSettings.from_saved({})
+	_expect("from_saved: 項目のない保存データは「AIと対局」「先手」「つよい」として読む", defaults.opponent == MatchSettings.Opponent.AI and not defaults.player_is_gote and defaults.ai_level == AiLevel.Level.STRONG)
+	var saved := MatchSettings.from_saved({"opponent": 1.0, "player_is_gote": true, "level": 2})
+	_expect("from_saved: 保存データの対局の形・先後・強さをそのまま読む", saved.opponent == MatchSettings.Opponent.HUMAN and saved.player_is_gote and saved.ai_level == AiLevel.Level.WEAK)
+	var broken_opponent := MatchSettings.from_saved({"opponent": "x", "player_is_gote": true, "level": 1})
+	_expect("from_saved: 対局の形だけが不正な値なら対局の形を「AIと対局」とし、ほかの項目は保存データの値を使う", broken_opponent.opponent == MatchSettings.Opponent.AI and broken_opponent.player_is_gote and broken_opponent.ai_level == AiLevel.Level.NORMAL)
+	var broken_side := MatchSettings.from_saved({"opponent": 1, "player_is_gote": "yes"})
+	_expect("from_saved: 先後だけが不正な値なら先後を「先手」とし、ほかの項目は保存データの値を使う", broken_side.opponent == MatchSettings.Opponent.HUMAN and not broken_side.player_is_gote)
+	_expect("from_saved: 対局の形の範囲外の値と小数は「AIと対局」", MatchSettings.from_saved({"opponent": 2}).opponent == MatchSettings.Opponent.AI and MatchSettings.from_saved({"opponent": 0.5}).opponent == MatchSettings.Opponent.AI)
+	_expect("to_saved: 書き出した値を from_saved で読み戻すと元の設定と一致する", MatchSettings.from_saved(saved.to_saved()).to_saved() == saved.to_saved())
+	_expect("is_ai_side: 人間が先手なら後手だけを AI 側と判定する", defaults.is_ai_side(true) and not defaults.is_ai_side(false))
+	_expect("is_board_flipped: 人間が先手なら盤を反転しない", not defaults.is_board_flipped())
+	var ai_first := MatchSettings.from_saved({"player_is_gote": true})
+	_expect("is_ai_side: 人間が後手なら先手だけを AI 側と判定する", ai_first.is_ai_side(false) and not ai_first.is_ai_side(true))
+	_expect("is_board_flipped: 人間が後手なら盤を反転する", ai_first.is_board_flipped())
+	_expect("is_ai_side: 「ふたりで対局」ではどちらの手番も AI 側と判定しない", not saved.is_ai_side(false) and not saved.is_ai_side(true))
+	_expect("is_board_flipped: 「ふたりで対局」では盤を反転しない", not saved.is_board_flipped())
+
+
+func _check_save_settings() -> void:
+	_write_save({"version": 1, "moves": [], "ending": {}, "opponent": 1, "player_is_gote": true, "level": 2})
+	var main := await _start_main()
+	main._save_game()
+	var data := _read_save()
+	_expect("保存: 対局の形・先後・強さを保存する", data.get("opponent") == 1 and data.get("player_is_gote") == true and data.get("level") == 2)
 	await _finish_main(main)
