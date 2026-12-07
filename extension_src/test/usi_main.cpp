@@ -18,6 +18,12 @@
 #include <system_error>
 #include <vector>
 
+// Engines built from commits before the NNUE net have no nnue.hpp
+#if __has_include("nnue.hpp")
+#include "nnue.hpp"
+#define RYORAN_HAS_NNUE 1
+#endif
+
 #ifndef RYORAN_BUILD_NAME
 #define RYORAN_BUILD_NAME "dev"
 #endif
@@ -40,6 +46,17 @@ bool load_zobrist(const std::filesystem::path &path) {
 	std::vector<uint8_t> data((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
 	return BoardState::load_zobrist_params(data);
 }
+
+#ifdef RYORAN_HAS_NNUE
+bool load_nnue(const std::filesystem::path &path) {
+	std::ifstream file(path, std::ios::binary);
+	if (!file) {
+		return false;
+	}
+	std::vector<uint8_t> data((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
+	return Nnue::load(data);
+}
+#endif
 
 std::optional<int> parse_int(std::string_view text) {
 	int value = 0;
@@ -88,7 +105,10 @@ void go(AIPlayer &ai, const Usi::Position &position, int multi_pv, uint64_t byoy
 int main(int argc, char **argv) {
 	std::filesystem::path zobrist_path = argc >= 2 ? std::filesystem::path(argv[1])
 												   : std::filesystem::path(argv[0]).parent_path() / "zobrist_params.bin";
+	std::filesystem::path nnue_path = argc >= 3 ? std::filesystem::path(argv[2])
+												: std::filesystem::path(argv[0]).parent_path() / "nnue.bin";
 	bool zobrist_loaded = false;
+	bool nnue_loaded = false;
 	int multi_pv = 1;
 	auto ai = std::make_unique<AIPlayer>();
 	std::optional<Usi::Position> position;
@@ -113,6 +133,15 @@ int main(int argc, char **argv) {
 					return 1;
 				}
 			}
+#ifdef RYORAN_HAS_NNUE
+			if (!nnue_loaded) {
+				nnue_loaded = load_nnue(nnue_path);
+				if (!nnue_loaded) {
+					std::println(stderr, "error: nnue net could not be loaded from {}", nnue_path.string());
+					return 1;
+				}
+			}
+#endif
 			send("readyok");
 		} else if (command == "setoption") {
 			set_option(tokens, multi_pv);

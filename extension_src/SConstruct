@@ -61,7 +61,8 @@ if env["platform"] == "windows":
         engine_sources + ["build/test/test/usi_main.cpp", "build/test/test/usi_protocol.cpp"],
     )
     usi_zobrist = test_env.Install("build/test", File("../assets/data/zobrist_params.bin"))
-    Alias("usi", [usi_program, usi_zobrist])
+    usi_nnue = test_env.Install("build/test", File("../assets/data/nnue.bin"))
+    Alias("usi", [usi_program, usi_zobrist, usi_nnue])
 
 if env["platform"] != "web":
     Default("compiledb")

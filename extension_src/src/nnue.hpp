@@ -32,7 +32,7 @@ public:
 			int kth);
 	static int active_features(const BoardState &board, Shogi::Turn perspective, std::array<int, MAX_ACTIVE> &out);
 
-	// Call once before any search; not safe to call while another thread evaluates.
+	// Call once at startup, before any search; not safe to call while another thread evaluates.
 	// Returns false and keeps the loaded net when the data is not a loadable net.
 	[[nodiscard]] static bool load(std::span<const uint8_t> data);
 	[[nodiscard]] static bool is_loaded();

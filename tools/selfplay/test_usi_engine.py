@@ -1,5 +1,8 @@
 import os
+import shutil
+import struct
 import subprocess
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -11,14 +14,17 @@ ENGINE = Path(os.environ.get("SHOGI_USI", DEFAULT_ENGINE)).resolve()
 TIMEOUT_SEC = 30
 
 
-def run_engine(commands):
+NET_SIZE = 1218372
+
+
+def run_engine(commands, engine=ENGINE):
     return subprocess.run(
-        [str(ENGINE)],
+        [str(engine)],
         input="\n".join(commands) + "\n",
         capture_output=True,
         text=True,
         timeout=TIMEOUT_SEC,
-        cwd=ENGINE.parent,
+        cwd=engine.parent,
     )
 
 
@@ -61,6 +67,34 @@ class UsiEngineTest(unittest.TestCase):
         result = run_engine(["usi", "isready", "position startpos moves 7g7e", "go byoyomi 100", "quit"])
         self.assertEqual(result.returncode, 1)
         self.assertNotIn("bestmove", result.stdout)
+
+    def _run_with_net(self, net_bytes):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_dir = Path(tmp)
+            engine = tmp_dir / ENGINE.name
+            shutil.copy(ENGINE, engine)
+            shutil.copy(ENGINE.parent / "zobrist_params.bin", tmp_dir)
+            if net_bytes is not None:
+                (tmp_dir / "nnue.bin").write_bytes(net_bytes)
+            return run_engine(["usi", "isready", "quit"], engine)
+
+    def _assert_net_rejected(self, result):
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("nnue net could not be loaded", result.stderr)
+        self.assertNotIn("readyok", result.stdout)
+
+    def test_missing_net_fails(self):
+        self._assert_net_rejected(self._run_with_net(None))
+
+    def test_truncated_net_fails(self):
+        net = (ENGINE.parent / "nnue.bin").read_bytes()
+        self.assertEqual(len(net), NET_SIZE)
+        self._assert_net_rejected(self._run_with_net(net[:-1]))
+
+    def test_wrong_version_net_fails(self):
+        net = bytearray((ENGINE.parent / "nnue.bin").read_bytes())
+        net[4:8] = struct.pack("<I", 2)
+        self._assert_net_rejected(self._run_with_net(bytes(net)))
 
 
 if __name__ == "__main__":

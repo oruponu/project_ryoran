@@ -47,4 +47,11 @@ mkdir -p "$out"
 	"${sources[@]}" "$repo/extension_src/test/usi_main.cpp" "$repo/extension_src/test/usi_protocol.cpp" \
 	${link_flags[@]+"${link_flags[@]}"} -o "$out/shogi_usi.exe"
 cp "$source_root/assets/data/zobrist_params.bin" "$out/"
+if [ -f "$source_root/extension_src/src/nnue.cpp" ]; then
+	if [ ! -f "$source_root/assets/data/nnue.bin" ]; then
+		echo "error: $source_root/assets/data/nnue.bin is missing; refusing to build an engine without a net" >&2
+		exit 1
+	fi
+	cp "$source_root/assets/data/nnue.bin" "$out/"
+fi
 echo "$out/shogi_usi.exe"

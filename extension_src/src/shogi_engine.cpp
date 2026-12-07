@@ -1,6 +1,7 @@
 #include "shogi_engine.hpp"
 #include "ai_player.hpp"
 #include "move_generator.hpp"
+#include "nnue.hpp"
 #include <godot_cpp/classes/file_access.hpp>
 #include <godot_cpp/core/class_db.hpp>
 #include <godot_cpp/variant/dictionary.hpp>
@@ -75,6 +76,25 @@ void load_zobrist_params_from_file(const String &path) {
 	UtilityFunctions::print("Zobrist parameters loaded successfully.");
 }
 
+void load_nnue_from_file(const String &path) {
+	if (Nnue::is_loaded()) {
+		return;
+	}
+
+	if (!FileAccess::file_exists(path)) {
+		UtilityFunctions::print("NNUE net file not found: " + path);
+		return;
+	}
+
+	PackedByteArray data = FileAccess::get_file_as_bytes(path);
+	if (!Nnue::load(std::span(data.ptr(), static_cast<size_t>(data.size())))) {
+		UtilityFunctions::print("Invalid NNUE net file format.");
+		return;
+	}
+
+	UtilityFunctions::print("NNUE net loaded successfully.");
+}
+
 } // namespace
 
 ShogiEngine::ShogiEngine() {
@@ -86,6 +106,7 @@ ShogiEngine::ShogiEngine() {
 	if (!is_initialized_) {
 		load_zobrist_params_from_file("res://assets/data/zobrist_params.bin");
 		load_book_from_file("res://assets/data/book.bin");
+		load_nnue_from_file("res://assets/data/nnue.bin");
 
 		is_initialized_ = true;
 	}

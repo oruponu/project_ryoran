@@ -1,5 +1,6 @@
 #include "ai_player.hpp"
 #include "board_state.hpp"
+#include "nnue.hpp"
 #include "test_support.hpp"
 #include "transposition_table.hpp"
 #include <chrono>
@@ -65,7 +66,8 @@ std::string format_move(const Shogi::Move &move) {
 }
 
 void print_usage() {
-	std::println("usage: shogi_bench <zobrist_params.bin> [depth N | time MSEC | game ANALYSIS_DEPTH AI_DEPTH [TT_MB] | alloc MB]");
+	std::println("usage: shogi_bench <zobrist_params.bin> <nnue.bin> "
+			"[depth N | time MSEC | game ANALYSIS_DEPTH AI_DEPTH [TT_MB] | alloc MB]");
 }
 
 void attach_logger(AIPlayer &ai, SearchLog &log) {
@@ -222,7 +224,7 @@ int run_alloc(size_t bytes) {
 } // namespace
 
 int main(int argc, char **argv) {
-	if (argc < 2) {
+	if (argc < 3) {
 		print_usage();
 		return 2;
 	}
@@ -233,21 +235,26 @@ int main(int argc, char **argv) {
 		return 1;
 	}
 
-	std::string_view mode = argc >= 3 ? argv[2] : "depth";
+	if (!Nnue::load(read_file(argv[2]))) {
+		std::println("FAIL: nnue net could not be loaded from {}", argv[2]);
+		return 1;
+	}
+
+	std::string_view mode = argc >= 4 ? argv[3] : "depth";
 	if (mode == "game") {
+		if (argc < 6) {
+			print_usage();
+			return 2;
+		}
+		size_t tt_bytes = argc >= 7 ? static_cast<size_t>(std::atoi(argv[6])) << 20 : 0;
+		return run_game(std::atoi(argv[4]), std::atoi(argv[5]), tt_bytes);
+	}
+	if (mode == "alloc") {
 		if (argc < 5) {
 			print_usage();
 			return 2;
 		}
-		size_t tt_bytes = argc >= 6 ? static_cast<size_t>(std::atoi(argv[5])) << 20 : 0;
-		return run_game(std::atoi(argv[3]), std::atoi(argv[4]), tt_bytes);
-	}
-	if (mode == "alloc") {
-		if (argc < 4) {
-			print_usage();
-			return 2;
-		}
-		return run_alloc(static_cast<size_t>(std::atoi(argv[3])) << 20);
+		return run_alloc(static_cast<size_t>(std::atoi(argv[4])) << 20);
 	}
 
 	bool depth_mode = mode == "depth";
@@ -255,6 +262,6 @@ int main(int argc, char **argv) {
 		print_usage();
 		return 2;
 	}
-	int value = argc >= 4 ? std::atoi(argv[3]) : (depth_mode ? DEFAULT_DEPTH : DEFAULT_TIME_MSEC);
+	int value = argc >= 5 ? std::atoi(argv[4]) : (depth_mode ? DEFAULT_DEPTH : DEFAULT_TIME_MSEC);
 	return run_positions(depth_mode, value);
 }
