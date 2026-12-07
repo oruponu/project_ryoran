@@ -7,9 +7,8 @@ signal decided(result: bool)
 signal choice_selected(row: int, index: int)
 
 
-const CHOICE_BUTTON_WIDTH = 150
 const CHOICE_SEPARATION = 16
-const BUTTON_FONT_SIZE = 32
+const CHOICE_GAP = 12
 
 
 @onready var overlay: ColorRect = $Overlay
@@ -22,7 +21,6 @@ var _choice_rows: Array[HBoxContainer] = []
 var _choice_buttons: Array[Array] = []
 var _choice_groups: Array[ButtonGroup] = []
 var _is_setting_choices: bool = false
-var _min_button_height: float = 0.0
 
 
 func _ready() -> void:
@@ -65,12 +63,8 @@ func set_choice_row_visible(row: int, visible: bool) -> void:
 
 
 func set_min_button_height(height: float) -> void:
-	_min_button_height = height
 	yes_button.custom_minimum_size.y = height
 	no_button.custom_minimum_size.y = height
-	for buttons in _choice_buttons:
-		for button: Button in buttons:
-			button.custom_minimum_size.y = height
 
 
 func _ask(message: String, yes_text: String, no_text: String, is_destructive: bool) -> bool:
@@ -112,20 +106,16 @@ func _set_choices(rows: Array, selected: Array[int]) -> void:
 func _ensure_choice_row(row: int, count: int) -> void:
 	while _choice_rows.size() <= row:
 		var row_box := HBoxContainer.new()
-		row_box.alignment = BoxContainer.ALIGNMENT_CENTER
-		row_box.add_theme_constant_override("separation", CHOICE_SEPARATION)
+		row_box.alignment = BoxContainer.ALIGNMENT_BEGIN
+		row_box.add_theme_constant_override("separation", CHOICE_GAP)
 		_choice_box.add_child(row_box)
 		_choice_rows.append(row_box)
 		_choice_buttons.append([])
 		_choice_groups.append(ButtonGroup.new())
 	var buttons: Array = _choice_buttons[row]
 	while buttons.size() < count:
-		var button := Button.new()
-		button.toggle_mode = true
+		var button := ChoiceButton.new()
 		button.button_group = _choice_groups[row]
-		button.theme_type_variation = &"DialogButton"
-		button.add_theme_font_size_override("font_size", BUTTON_FONT_SIZE)
-		button.custom_minimum_size = Vector2(CHOICE_BUTTON_WIDTH, _min_button_height)
 		button.toggled.connect(_on_choice_toggled.bind(row, buttons.size()))
 		_choice_rows[row].add_child(button)
 		buttons.append(button)

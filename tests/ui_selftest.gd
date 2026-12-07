@@ -97,9 +97,10 @@ func _check_dialog() -> void:
 	ask_new_game.call()
 	var names := func(row: int, count: int) -> Array: return range(count).map(func(i: int) -> String: return dialog.choice_button(row, i).text)
 	var choice_buttons: Array[Button] = [dialog.choice_button(0, 0), dialog.choice_button(0, 1), dialog.choice_button(1, 0), dialog.choice_button(1, 1), dialog.choice_button(2, 0), dialog.choice_button(2, 1), dialog.choice_button(2, 2)]
-	_expect("ダイアログ: 選択肢のボタンもほかのボタンと同じ最小の高さにする", choice_buttons.all(func(b: Button) -> bool: return b.custom_minimum_size.y == 96.0))
 	dialog.set_min_button_height(80.0)
-	_expect("ダイアログ: 最小の高さを変えると選択肢のボタンにも反映する", choice_buttons.all(func(b: Button) -> bool: return b.custom_minimum_size.y == 80.0))
+	await process_frame
+	_expect("選択肢: ダイアログの「はい」「いいえ」の最小の高さを変えても最小の高さを 56px に保つ", dialog.choice_button(1, 0).custom_minimum_size.y == 56.0)
+	_expect("選択肢: 各段の先頭の選択肢の左端をそろえる", is_equal_approx(dialog.choice_button(0, 0).global_position.x, dialog.choice_button(1, 0).global_position.x) and is_equal_approx(dialog.choice_button(1, 0).global_position.x, dialog.choice_button(2, 0).global_position.x))
 	_expect("ダイアログ: 対局をはじめるかを聞くときは「はじめる」を朱の木札にする", dialog.yes_button.theme_type_variation == &"DangerButton")
 	_expect("ダイアログ: 対局をはじめるかを聞くときはボタンを「はじめる」と「はじめない」にする", dialog.message_label.text == "対局をはじめますか？" and dialog.yes_button.text == "はじめる" and dialog.no_button.text == "はじめない")
 	_expect("ダイアログ: 対局をはじめるかを聞くときは 1 段目に対局の形のボタンを「AIと対局」「ふたりで対局」の順に出す", names.call(0, 2) == ["AIと対局", "ふたりで対局"] and dialog.choice_button(0, 0).is_visible_in_tree())
