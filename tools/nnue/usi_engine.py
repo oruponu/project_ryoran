@@ -119,8 +119,12 @@ class UsiEngine:
     def new_game(self):
         self._send("usinewgame")
 
-    def go(self, sfen, go_command):
-        self._send(f"position sfen {sfen}")
+    def go(self, position, go_command):
+        """position is a bare SFEN or the arguments of a position command (startpos/sfen ... moves ...)."""
+        tokens = position.split()
+        if not tokens or tokens[0] not in ("startpos", "sfen"):
+            tokens.insert(0, "sfen")
+        self._send(f"position {' '.join(tokens)}")
         self._send(go_command)
         deadline = time.monotonic() + self.timeout_sec
         lines = []
