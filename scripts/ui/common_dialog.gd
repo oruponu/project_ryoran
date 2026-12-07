@@ -67,7 +67,9 @@ func choice_row_label(row: int) -> Label:
 
 
 func set_choice_row_visible(row: int, visible: bool) -> void:
-	_choice_rows[row].visible = visible
+	_choice_rows[row].modulate.a = 1.0 if visible else 0.0
+	for button: Button in _choice_buttons[row]:
+		button.mouse_filter = Control.MOUSE_FILTER_STOP if visible else Control.MOUSE_FILTER_IGNORE
 
 
 func set_min_button_height(height: float) -> void:
@@ -99,6 +101,7 @@ func _set_choices(row_labels: Array[String], rows: Array, selected: Array[int]) 
 		_ensure_choice_row(row, choices.size())
 		_choice_rows[row].show()
 		_choice_labels[row].text = row_labels[row]
+		set_choice_row_visible(row, true)
 		var buttons: Array = _choice_buttons[row]
 		for i in buttons.size():
 			buttons[i].visible = i < choices.size()

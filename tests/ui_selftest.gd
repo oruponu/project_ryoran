@@ -1,6 +1,9 @@
 extends SceneTree
 
 
+const ROW_CHOICE_COUNTS = [2, 2, 3]
+
+
 var _failures := 0
 
 
@@ -103,19 +106,31 @@ func _check_dialog() -> void:
 	_expect("選択肢: 各段の先頭の選択肢の左端をそろえる", is_equal_approx(dialog.choice_button(0, 0).global_position.x, dialog.choice_button(1, 0).global_position.x) and is_equal_approx(dialog.choice_button(1, 0).global_position.x, dialog.choice_button(2, 0).global_position.x))
 	_expect("ダイアログ: 対局をはじめるかを聞くときは「はじめる」を朱の木札にする", dialog.yes_button.theme_type_variation == &"DangerButton")
 	_expect("ダイアログ: 対局をはじめるかを聞くときはボタンを「はじめる」と「はじめない」にする", dialog.message_label.text == "対局をはじめますか？" and dialog.yes_button.text == "はじめる" and dialog.no_button.text == "はじめない")
-	_expect("ダイアログ: 対局をはじめるかを聞くときは 1 段目に対局の形のボタンを「AIと対局」「ふたりで対局」の順に出す", names.call(0, 2) == ["AIと対局", "ふたりで対局"] and dialog.choice_button(0, 0).is_visible_in_tree())
-	_expect("ダイアログ: 対局をはじめるかを聞くときは 2 段目に先後のボタンを「先手」「後手」の順に出す", names.call(1, 2) == ["先手", "後手"] and dialog.choice_button(1, 0).is_visible_in_tree())
-	_expect("ダイアログ: 対局をはじめるかを聞くときは 3 段目に強さのボタンを「つよい」「ふつう」「よわい」の順に出す", names.call(2, 3) == ["つよい", "ふつう", "よわい"] and dialog.choice_button(2, 0).is_visible_in_tree())
+	_expect("ダイアログ: 対局をはじめるかを聞くときは 1 段目に対局の形のボタンを「AIと対局」「ふたりで対局」の順に出す", names.call(0, 2) == ["AIと対局", "ふたりで対局"] and _row_shown(dialog, 0))
+	_expect("ダイアログ: 対局をはじめるかを聞くときは 2 段目に先後のボタンを「先手」「後手」の順に出す", names.call(1, 2) == ["先手", "後手"] and _row_shown(dialog, 1))
+	_expect("ダイアログ: 対局をはじめるかを聞くときは 3 段目に強さのボタンを「つよい」「ふつう」「よわい」の順に出す", names.call(2, 3) == ["つよい", "ふつう", "よわい"] and _row_shown(dialog, 2))
 	_expect("ダイアログ: 対局をはじめるかを聞くときは引数の対局の形・先後・強さのボタンを押した状態にする", dialog.choice_button(0, 0).button_pressed and dialog.choice_button(1, 0).button_pressed and dialog.choice_button(2, 1).button_pressed)
 	var panel: Control = dialog.message_label.get_parent().get_parent()
 	_expect("ダイアログ: 3 段のボタンを出しても縦長の画面の幅 720px に収まる", panel.get_combined_minimum_size().x <= 720.0)
 	_expect("見出し: 1 段目から「対局」「先後」「強さ」の順に出す", [0, 1, 2].map(func(r: int) -> String: return dialog.choice_row_label(r).text) == ["対局", "先後", "強さ"])
 	_expect("見出し: 文字の大きさは 20px", dialog.choice_row_label(0).get_theme_font_size(&"font_size") == 20)
 	_expect("見出し: 入力を受けない", dialog.choice_row_label(0).mouse_filter == Control.MOUSE_FILTER_IGNORE)
+	await process_frame
+	var buttons_y := [dialog.yes_button.global_position.y, dialog.no_button.global_position.y]
+	var panel_height := panel.size.y
 	dialog.choice_button(0, 1).button_pressed = true
-	_expect("ダイアログ: 「ふたりで対局」を押すと先後と強さの段を隠す", not dialog.choice_button(1, 0).is_visible_in_tree() and not dialog.choice_button(2, 0).is_visible_in_tree())
+	_expect("ダイアログ: 「ふたりで対局」を押すと先後と強さの段を透明にし、入力を受けない状態にする", _row_hidden(dialog, 1) and _row_hidden(dialog, 2))
+	await process_frame
+	_expect("ダイアログ: 先後と強さの段を透明にしても「はじめる」「はじめない」の位置を変えない", [dialog.yes_button.global_position.y, dialog.no_button.global_position.y] == buttons_y)
+	_expect("ダイアログ: 先後と強さの段を透明にしてもダイアログの高さを変えない", panel.size.y == panel_height)
 	dialog.choice_button(0, 0).button_pressed = true
-	_expect("ダイアログ: 「AIと対局」を押すと先後と強さの段を再び表示する", dialog.choice_button(1, 0).is_visible_in_tree() and dialog.choice_button(2, 0).is_visible_in_tree())
+	_expect("ダイアログ: 「AIと対局」を押すと先後と強さの段を不透明に戻し、入力を受ける状態にする", _row_shown(dialog, 1) and _row_shown(dialog, 2))
+	await process_frame
+	_expect("ダイアログ: 先後と強さの段を不透明に戻してもダイアログの高さを変えない", panel.size.y == panel_height)
+	dialog.choice_button(0, 1).button_pressed = true
+	_expect("ダイアログ: 「ふたりで対局」を押し直すと先後と強さの段を再び透明にし、入力を受けない状態にする", _row_hidden(dialog, 1) and _row_hidden(dialog, 2))
+	dialog.choice_button(0, 0).button_pressed = true
+	_expect("ダイアログ: 「AIと対局」を押し直すと先後と強さの段を再び不透明に戻し、入力を受ける状態にする", _row_shown(dialog, 1) and _row_shown(dialog, 2))
 	dialog.choice_button(1, 1).button_pressed = true
 	dialog.choice_button(2, 2).button_pressed = true
 	_expect("ダイアログ: 選択肢のボタンは段ごとに 1 つだけ押せる", not dialog.choice_button(1, 0).button_pressed and not dialog.choice_button(2, 1).button_pressed and dialog.choice_button(0, 0).button_pressed)
@@ -134,7 +149,7 @@ func _check_dialog() -> void:
 	current.opponent = MatchSettings.Opponent.HUMAN
 	ask_new_game.call()
 	_expect("ダイアログ: 引数の対局の形が「ふたりで対局」なら「ふたりで対局」を押した状態にする", dialog.choice_button(0, 1).button_pressed)
-	_expect("ダイアログ: 引数の対局の形が「ふたりで対局」なら先後と強さの段を隠す", not dialog.choice_button(1, 0).is_visible_in_tree() and not dialog.choice_button(2, 0).is_visible_in_tree())
+	_expect("ダイアログ: 引数の対局の形が「ふたりで対局」なら先後と強さの段を透明にし、入力を受けない状態にする", _row_hidden(dialog, 1) and _row_hidden(dialog, 2))
 	dialog._on_no_pressed()
 	await process_frame
 	_expect("ダイアログ: 「はじめない」を押すと null を返す", chosen[0] == null)
@@ -149,6 +164,20 @@ func _check_dialog() -> void:
 
 	dialog.queue_free()
 	await process_frame
+
+
+func _row_buttons(dialog: CommonDialog, row: int) -> Array:
+	return range(ROW_CHOICE_COUNTS[row]).map(func(i: int) -> Button: return dialog.choice_button(row, i))
+
+
+func _row_shown(dialog: CommonDialog, row: int) -> bool:
+	var buttons := _row_buttons(dialog, row)
+	return buttons[0].get_parent().get_parent().modulate.a == 1.0 and buttons.all(func(b: Button) -> bool: return b.mouse_filter == Control.MOUSE_FILTER_STOP and b.is_visible_in_tree())
+
+
+func _row_hidden(dialog: CommonDialog, row: int) -> bool:
+	var buttons := _row_buttons(dialog, row)
+	return buttons[0].get_parent().get_parent().modulate.a == 0.0 and buttons.all(func(b: Button) -> bool: return b.mouse_filter == Control.MOUSE_FILTER_IGNORE and b.is_visible_in_tree())
 
 
 func _check_choice_button() -> void:
