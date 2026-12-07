@@ -161,6 +161,14 @@ int main(int argc, char **argv) {
 				return 1;
 			}
 			go(*ai, *position, multi_pv, parse_byoyomi(tokens));
+#ifdef RYORAN_HAS_NNUE
+		} else if (command == "eval") {
+			if (!position.has_value()) {
+				std::println(stderr, "error: eval before position");
+				return 1;
+			}
+			send(std::format("info string eval {}", Nnue::evaluate(position->board)));
+#endif
 		} else if (command == "quit") {
 			break;
 		}

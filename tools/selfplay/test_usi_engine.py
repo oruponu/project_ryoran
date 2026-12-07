@@ -68,6 +68,14 @@ class UsiEngineTest(unittest.TestCase):
         self.assertEqual(result.returncode, 1)
         self.assertNotIn("bestmove", result.stdout)
 
+    def test_eval_command_prints_static_eval(self):
+        result = run_engine(["usi", "isready", "position startpos", "eval", "quit"])
+        self.assertEqual(result.returncode, 0)
+        lines = [line.split() for line in result.stdout.splitlines() if line.startswith("info string eval ")]
+        self.assertEqual(len(lines), 1)
+        self.assertEqual(len(lines[0]), 4)
+        int(lines[0][3])
+
     def _run_with_net(self, net_bytes):
         with tempfile.TemporaryDirectory() as tmp:
             tmp_dir = Path(tmp)
