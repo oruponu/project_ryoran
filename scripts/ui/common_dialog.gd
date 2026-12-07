@@ -9,6 +9,8 @@ signal choice_selected(row: int, index: int)
 
 const CHOICE_SEPARATION = 16
 const CHOICE_GAP = 12
+const ROW_LABEL_WIDTH = 64
+const ROW_LABEL_GAP = 16
 
 
 @onready var overlay: ColorRect = $Overlay
@@ -18,6 +20,8 @@ const CHOICE_GAP = 12
 
 var _choice_box: VBoxContainer
 var _choice_rows: Array[HBoxContainer] = []
+var _choice_labels: Array[Label] = []
+var _choice_lists: Array[HBoxContainer] = []
 var _choice_buttons: Array[Array] = []
 var _choice_groups: Array[ButtonGroup] = []
 var _is_setting_choices: bool = false
@@ -41,9 +45,9 @@ func ask_user(message: String, yes_text: String = "はい", no_text: String = "�
 	return await _ask(message, yes_text, no_text, is_destructive)
 
 
-func ask_user_with_choices(message: String, rows: Array, selected: Array[int], yes_text: String, no_text: String, is_destructive: bool = false) -> Array[int]:
+func ask_user_with_choices(message: String, row_labels: Array[String], rows: Array, selected: Array[int], yes_text: String, no_text: String, is_destructive: bool = false) -> Array[int]:
 	_choice_box.show()
-	_set_choices(rows, selected)
+	_set_choices(row_labels, rows, selected)
 	var result: bool = await _ask(message, yes_text, no_text, is_destructive)
 	_choice_box.hide()
 	var chosen: Array[int] = []
@@ -56,6 +60,10 @@ func ask_user_with_choices(message: String, rows: Array, selected: Array[int], y
 
 func choice_button(row: int, index: int) -> Button:
 	return _choice_buttons[row][index]
+
+
+func choice_row_label(row: int) -> Label:
+	return _choice_labels[row]
 
 
 func set_choice_row_visible(row: int, visible: bool) -> void:
@@ -84,12 +92,13 @@ func _ask(message: String, yes_text: String, no_text: String, is_destructive: bo
 	return result
 
 
-func _set_choices(rows: Array, selected: Array[int]) -> void:
+func _set_choices(row_labels: Array[String], rows: Array, selected: Array[int]) -> void:
 	_is_setting_choices = true
 	for row in rows.size():
 		var choices: Array = rows[row]
 		_ensure_choice_row(row, choices.size())
 		_choice_rows[row].show()
+		_choice_labels[row].text = row_labels[row]
 		var buttons: Array = _choice_buttons[row]
 		for i in buttons.size():
 			buttons[i].visible = i < choices.size()
@@ -106,10 +115,20 @@ func _set_choices(rows: Array, selected: Array[int]) -> void:
 func _ensure_choice_row(row: int, count: int) -> void:
 	while _choice_rows.size() <= row:
 		var row_box := HBoxContainer.new()
-		row_box.alignment = BoxContainer.ALIGNMENT_BEGIN
-		row_box.add_theme_constant_override("separation", CHOICE_GAP)
+		row_box.add_theme_constant_override("separation", ROW_LABEL_GAP)
 		_choice_box.add_child(row_box)
 		_choice_rows.append(row_box)
+		var label := Label.new()
+		label.theme_type_variation = &"ChoiceRowLabel"
+		label.custom_minimum_size.x = ROW_LABEL_WIDTH
+		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		row_box.add_child(label)
+		_choice_labels.append(label)
+		var list := HBoxContainer.new()
+		list.add_theme_constant_override("separation", CHOICE_GAP)
+		row_box.add_child(list)
+		_choice_lists.append(list)
 		_choice_buttons.append([])
 		_choice_groups.append(ButtonGroup.new())
 	var buttons: Array = _choice_buttons[row]
@@ -117,7 +136,7 @@ func _ensure_choice_row(row: int, count: int) -> void:
 		var button := ChoiceButton.new()
 		button.button_group = _choice_groups[row]
 		button.toggled.connect(_on_choice_toggled.bind(row, buttons.size()))
-		_choice_rows[row].add_child(button)
+		_choice_lists[row].add_child(button)
 		buttons.append(button)
 
 

@@ -109,6 +109,9 @@ func _check_dialog() -> void:
 	_expect("ダイアログ: 対局をはじめるかを聞くときは引数の対局の形・先後・強さのボタンを押した状態にする", dialog.choice_button(0, 0).button_pressed and dialog.choice_button(1, 0).button_pressed and dialog.choice_button(2, 1).button_pressed)
 	var panel: Control = dialog.message_label.get_parent().get_parent()
 	_expect("ダイアログ: 3 段のボタンを出しても縦長の画面の幅 720px に収まる", panel.get_combined_minimum_size().x <= 720.0)
+	_expect("見出し: 1 段目から「対局」「先後」「強さ」の順に出す", [0, 1, 2].map(func(r: int) -> String: return dialog.choice_row_label(r).text) == ["対局", "先後", "強さ"])
+	_expect("見出し: 文字の大きさは 20px", dialog.choice_row_label(0).get_theme_font_size(&"font_size") == 20)
+	_expect("見出し: 入力を受けない", dialog.choice_row_label(0).mouse_filter == Control.MOUSE_FILTER_IGNORE)
 	dialog.choice_button(0, 1).button_pressed = true
 	_expect("ダイアログ: 「ふたりで対局」を押すと先後と強さの段を隠す", not dialog.choice_button(1, 0).is_visible_in_tree() and not dialog.choice_button(2, 0).is_visible_in_tree())
 	dialog.choice_button(0, 0).button_pressed = true

@@ -5,6 +5,7 @@ extends RefCounted
 
 const OPPONENT_NAMES: Array[String] = ["AIと対局", "ふたりで対局"]
 const SIDE_NAMES: Array[String] = ["先手", "後手"]
+const ROW_LABELS: Array[String] = ["対局", "先後", "強さ"]
 
 
 var _common_dialog: CommonDialog
@@ -18,7 +19,7 @@ func request_new_game(current: MatchSettings) -> MatchSettings:
 	var rows := [OPPONENT_NAMES, SIDE_NAMES, GameConfig.AI_LEVEL_NAMES]
 	var selected: Array[int] = [current.opponent, 1 if current.player_is_gote else 0, current.ai_level]
 	_common_dialog.choice_selected.connect(_on_new_game_choice_selected)
-	var chosen: Array[int] = await _common_dialog.ask_user_with_choices("対局をはじめますか？", rows, selected, "はじめる", "はじめない", true)
+	var chosen: Array[int] = await _common_dialog.ask_user_with_choices("対局をはじめますか？", ROW_LABELS, rows, selected, "はじめる", "はじめない", true)
 	_common_dialog.choice_selected.disconnect(_on_new_game_choice_selected)
 	if chosen.is_empty():
 		return null

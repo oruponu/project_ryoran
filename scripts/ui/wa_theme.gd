@@ -268,6 +268,7 @@ static func _add_labels(theme: Theme) -> void:
 	_add_label_variation(theme, &"SealSenteLabel", 21, SUMI)
 	_add_label_variation(theme, &"SealGoteLabel", 21, WASHI)
 	_add_label_variation(theme, &"LastMoveLabel", 24, WASHI)
+	_add_label_variation(theme, &"ChoiceRowLabel", 20, SUB_TEXT)
 
 
 static func _add_scroll_bar(theme: Theme) -> void:
